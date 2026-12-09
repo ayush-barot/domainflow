@@ -17,7 +17,10 @@ A full-stack domain reservation and DNS management platform with secure accounts
 - **Domain registry:** Availability checks, unique name reservations and ownership controls, with up to five reservations per account.
 - **DNS management:** Preview, save, edit and request deletion of A, AAAA, CNAME and TXT records.
 - **Account security:** Argon2 password hashing, 30-minute JWT sessions, password changes and invalidation of previous tokens.
-- **Admin console:** Search users and domains, view owner emails and reservation dates, export the current domain page as CSV, and review abuse reports.
+- **Admin console:** Search users and domains, view owner emails and reservation dates, export complete user and domain registries as CSV, and review abuse reports.
+- **Developer tools:** Six-style rule-based name generator, internal availability checks, stored DNS health diagnostics and manual hosting guides for Vercel, Netlify, GitHub Pages and Render.
+- **Workspace analytics:** Current owned reservations, DNS record distribution, pending changes and quota alerts.
+- **Commercial preview:** Proposed Free, Pro and Business pricing; no checkout, subscription activation or payment collection. Existing five-name quota remains unchanged.
 - **Abuse prevention:** Duplicate report checks, per-account quotas and moderation audit logs.
 - **Deployment:** Hosted on Vercel and Neon, with Docker Compose support for independent hosting.
 
@@ -106,12 +109,18 @@ Alternatively, configure the environment and run `docker compose up --build`. Se
 
 [CI #41](https://github.com/ayush-barot/domainflow/actions/runs/48332354481) · [CI #46](https://github.com/ayush-barot/domainflow/actions/runs/48332883125) · [Browser #42](https://github.com/ayush-barot/domainflow/actions/runs/48332883076). These are verified historical runs, not a claim that every subsequent commit passed.
 
-## Roadmap
+## Release status
 
-- Advanced admin analytics and user management.
-- Delegated parent domain, public DNS activation and reconciliation verification.
-- Email verification, account recovery and distributed rate limiting.
-- Monetization and commercial product packaging.
+The upgrade is being developed on `nexora-upgrade`. CI #103 passed for commit `36878b9`; browser run #99 was still running when this status was recorded. Earlier browser run #94 failed at the admin navigation assertion after the administrator console moved to `/admin`. Do not treat this branch as production-ready.
+
+- Complete remaining authentication, DNS editor and administrator controls.
+- Isolate preview data and verify backup restoration, security headers and distributed rate limiting.
+- Finish persistent notifications, activity history, developer API access and CLI (Phase 8 deferred).
+- Finish subscription and billing foundations; real payment processing is deferred until launch.
+- Run current regression tests and regenerate screenshots before release.
+- Public DNS and TLS verification require a real delegated parent zone and authoritative DNS infrastructure.
+
+See [release acceptance checklist](deploy/RELEASE_ACCEPTANCE.md) and [current API reference](docs/NEXORA_API.md).
 
 ## Documentation
 
