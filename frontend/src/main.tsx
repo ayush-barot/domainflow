@@ -3,6 +3,7 @@ import React, {useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import Dashboard from './Dashboard';
+import AdminPage from './AdminPage';
 
 const staticDemo = import.meta.env.VITE_STATIC_DEMO === 'true';
 const features = [
@@ -40,4 +41,4 @@ function App(){
  <section className="features" id="features"><div className="sectiontag">THE PLATFORM</div><h2>Everything starts with a name.</h2><div className="cards">{features.map(([n,t,d])=><article key={n}><span className="num">{n}</span><h3>{t}</h3><p>{d}</p></article>)}</div></section>
  <section className="roadmap" id="roadmap"><div><div className="sectiontag">BUILDING IN PUBLIC</div><h2>Independent by design.</h2><p>DomainFlow offers account access, internal name reservations and saved DNS settings. The hosted portal uses HTTPS; public subdomain delegation and DNS publishing are not active.</p></div><a href="https://github.com/ayush-barot/domainflow">Explore the source ↗</a></section>{staticDemo?<section className="workspace" id="workspace"><div className="sectiontag">HOSTED DEMO</div><h2>Explore the workspace</h2><p className="muted">This hosted frontend demonstrates the interface and DNS label validation. Account registration, database operations and public DNS are not connected. Do not enter credentials here.</p><div className="cards">{[['User dashboard','workspace.png'],['DNS manager','dns-manager.png'],['Admin dashboard','admin.png']].map(([title,file])=><article key={file}><h3>{title}</h3><a href={'https://github.com/ayush-barot/domainflow/blob/main/docs/screenshots/'+file}>View tested interface ↗</a></article>)}</div></section>:<Dashboard/>}</main><footer><span>◈ DomainFlow</span><span>Development preview · No live DNS provisioning</span></footer></>;
 }
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{!staticDemo && /^\/admin\/?$/.test(window.location.pathname)?<AdminPage/>:<App/>}</React.StrictMode>);
