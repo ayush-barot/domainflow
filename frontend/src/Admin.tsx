@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Moderation } from './Abuse';
+import { NavIcon } from './WorkspaceNav';
 import ConfirmDialog from './ConfirmDialog';
 
 type Analytics = {
@@ -73,6 +74,7 @@ export default function Admin({ token }: { token: string }) {
   const [userPage, setUserPage] = useState(0);
   const [domainPage, setDomainPage] = useState(0);
   const [days, setDays] = useState(30);
+  const [series,setSeries]=useState<'reservations'|'signups'>('reservations');
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
 
@@ -296,19 +298,14 @@ export default function Admin({ token }: { token: string }) {
 
       {stats && (
         <>
-          <div className="metrics adminmetrics">
+          <div className="admin-overview-grid">
             {[
-              ['Registered users', `${stats.users} (${stats.suspended_users} suspended)`],
-              ['Reserved domains', `${stats.domains} (${stats.suspended_domains} suspended)`],
-              ['Open abuse reports', `${stats.open_reports} · Live DNS ${stats.live_dns}`],
-            ].map(([label, count]) => (
-              <article key={label}>
-                <span className="muted">{label}</span>
-                <h3>{count}</h3>
-              </article>
-            ))}
+              {label:'Registered users',value:stats.users,detail:stats.active_users+' active · '+stats.suspended_users+' suspended',icon:'users',target:'admin-users'},
+              {label:'Reserved domains',value:stats.domains,detail:stats.suspended_domains+' suspended',icon:'globe',target:'admin-domains'},
+              {label:'Open abuse reports',value:stats.open_reports,detail:'Review moderation queue',icon:'shield',target:'admin-moderation'},
+              {label:'Live DNS',value:stats.live_dns,detail:'Public publishing disabled',icon:'activity',target:'admin-analytics'}
+            ].map(item=><a className="admin-stat" href={'#'+item.target} key={item.label}><div><NavIcon name={item.icon}/><span aria-hidden="true">↗</span></div><span className="muted">{item.label}</span><strong>{item.value}</strong><small>{item.detail}</small></a>)}
           </div>
-
           <section id="admin-analytics" className="management">
             <h3>Registry analytics &amp; DNS queue</h3>
             <label>
@@ -338,6 +335,16 @@ export default function Admin({ token }: { token: string }) {
                     </article>
                   ))}
                 </div>
+                <article className="admin-trend">
+                  <div className="chart-heading"><div><span className="sectiontag">REGISTRY ACTIVITY</span><h4>{series==='reservations'?'Reservation volume':'Recorded signups'}</h4></div><div className="chart-toggle" aria-label="Trend series"><button type="button" aria-pressed={series==='reservations'} onClick={()=>setSeries('reservations')}>Reservations</button><button type="button" aria-pressed={series==='signups'} onClick={()=>setSeries('signups')}>Signups</button></div></div>
+                  <div className="admin-trend-total"><strong>{analytics[series].reduce((sum,row)=>sum+row.count,0)}</strong><span> · last {days} days</span></div>
+                  <svg className="admin-trend-svg" viewBox="0 0 640 180" role="img" aria-label={series+' by date, last '+days+' days'}>
+                    {[20,60,100,140].map(y=><line key={y} x1="10" x2="630" y1={y} y2={y} className="trend-gridline"/>)}
+                    {analytics[series].map((row,i)=>{const max=Math.max(1,...analytics[series].map(v=>v.count));const step=620/Math.max(1,analytics[series].length);const height=120*row.count/max;return <rect key={row.date} x={10+i*step+step*.15} y={140-height} width={Math.max(1,step*.7)} height={Math.max(0,height)} rx="2" className="trend-bar"><title>{row.date}: {row.count}</title></rect>})}
+                    <text x="10" y="167" className="trend-label">{analytics[series][0]?.date||'No data'}</text><text x="630" y="167" textAnchor="end" className="trend-label">{analytics[series].at(-1)?.date||''}</text>
+                  </svg>
+                  <p className="muted">Recorded data only · UTC · reservations reflect currently owned names.</p>
+                </article>
                 {analytics.unknown_signup_dates_count > 0 && (
                   <p className="muted">
                     Legacy accounts without recorded signup timestamp: {analytics.unknown_signup_dates_count} (not fabricated in trend data).
@@ -519,7 +526,7 @@ export default function Admin({ token }: { token: string }) {
                     <td>{u.id}</td>
                     <td>{u.email}</td>
                     <td>{u.is_admin ? 'Administrator' : 'User'}</td>
-                    <td>{u.is_active ? 'Active' : 'Suspended'}</td>
+                    <td><span className={u.is_active?"domain-status is-active":"domain-status"}>{u.is_active ? 'Active' : 'Suspended'}</span></td>
                     <td>{u.created_at ? new Date(u.created_at).toLocaleString() : 'Unknown (legacy)'}</td>
                     <td>
                       <div className="domainactions">
@@ -590,7 +597,7 @@ export default function Admin({ token }: { token: string }) {
                     </td>
                     <td>{new Date(d.created_at).toLocaleString()}</td>
                     <td>{d.suspended ? `Suspended (${d.suspended_reason || 'policy'})` : 'Active'}</td>
-                    <td>{d.dns_active ? 'Active' : 'Inactive'}</td>
+                    <td><span className={d.dns_active?"domain-status is-active":"domain-status"}>{d.dns_active ? 'Active' : 'Inactive'}</span></td>
                     <td>
                       <button
                         type="button"
@@ -613,7 +620,7 @@ export default function Admin({ token }: { token: string }) {
         </>
       )}
 
-      <div id="admin-moderation">
+      <div id="admin-moderation" className="management">
         <Moderation token={token} />
       </div>
 
