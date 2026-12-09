@@ -1,0 +1,56 @@
+name: Publish verified screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-screenshots.yml'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download verified browser artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48321129800 --name website-screenshots --dir /tmp/domainflow-screenshots
+      - name: Validate and embed screenshots
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          src = Path('/tmp/domainflow-screenshots')
+          dst = Path('docs/screenshots')
+          dst.mkdir(parents=True, exist_ok=True)
+          files = {'landing.png':'Landing page', 'workspace.png':'User workspace', 'dns-manager.png':'DNS manager', 'admin.png':'Admin console', 'mobile.png':'Mobile layout'}
+          for name in files:
+              p = src / name
+              assert p.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), name
+              shutil.copyfile(p, dst / name)
+          readme = Path('README.md')
+          text = readme.read_text()
+          start = '<!-- screenshot-gallery-start -->'
+          end = '<!-- screenshot-gallery-end -->'
+          gallery = start + '\n\n' + '\n\n'.join('### '+title+'\n\n!['+title+'](docs/screenshots/'+name+')' for name,title in files.items()) + '\n\n' + end
+          if start in text:
+              a = text.index(start)
+              b = text.index(end, a) + len(end)
+              text = text[:a] + gallery + text[b:]
+          else:
+              text = text.replace('## Screenshots\n', '## Screenshots\n\n'+gallery+'\n', 1)
+          text = text.replace('Images will be embedded here only after the PNG files are verified and committed.', 'Images below were captured in the successful browser run #3 using synthetic accounts.')
+          readme.write_text(text)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "docs: embed verified browser screenshots"
+          git push origin HEAD:main
