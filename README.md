@@ -73,6 +73,7 @@ erDiagram
         int id PK
         string email UK
         string password_hash
+        boolean is_admin
     }
     DOMAINS {
         int id PK
@@ -96,6 +97,9 @@ erDiagram
 | GET | /api/v1/domains | Authenticated |
 | DELETE | /api/v1/domains/{domain_id} | Owner only |
 | POST | /api/v1/domains/{domain_id}/dns/preview | Owner only |
+| GET | /api/v1/admin/stats | Admin only |
+| GET | /api/v1/admin/users | Admin only |
+| GET | /api/v1/admin/domains | Admin only |
 
 Availability refers only to the local registry, not external DNS. The landing page checks local registry availability and links to the account workspace.
 
@@ -114,6 +118,22 @@ flowchart TD
 ```
 
 The responsive workspace uses an in-memory access token, shows account details and reservations, and offers DNS previews. Refreshing the page signs the user out. Public DNS publishing is not available. Browser and integration tests remain pending.
+
+## Administration
+
+```mermaid
+flowchart TD
+    A[Authenticated account] --> B{Database admin role?}
+    B -->|No| C[403 Forbidden]
+    B -->|Yes| D[Admin console]
+    D --> E[User and domain statistics]
+    D --> F[Paginated user registry]
+    D --> G[Paginated domain registry]
+```
+
+The administration console is read-only. Public registration cannot grant administrator access. A trusted operator can promote an existing account from the backend directory using `python promote_admin.py user@example.com`, or revoke the role using `python promote_admin.py user@example.com --revoke`. Never expose this command publicly.
+
+For a fresh database, `python db.py` creates the current schema. Existing PostgreSQL development databases require a schema update before using this version: `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;`. Back up first. Formal migrations are pending.
 
 ## Local development
 
@@ -147,6 +167,8 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Ownership-aware domain reservation API source
 - [x] Frontend registration and account dashboard source
 - [x] PowerDNS adapter and DNS preview source
+- [x] Read-only admin dashboard and role checks source
+- [ ] Abuse reporting and moderation workflows
 - [ ] Live DNS provisioning, record persistence and reconciliation
 - [ ] Migrations, abuse controls, rate limits and email verification
 - [ ] CI and verified integration tests
