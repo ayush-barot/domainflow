@@ -28,11 +28,13 @@ class UpdateRecordBody(BaseModel):
     ttl: int = Field(default=300, ge=60, le=86400)
 
 
-def owned(db, user, domain_id, lock=False):
+def owned(db, user, domain_id, lock=False, require_active=False):
     query = select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id)
     domain = db.scalar(query.with_for_update() if lock else query)
     if not domain:
         raise HTTPException(404, "Domain not found")
+    if require_active and domain.suspended:
+        raise HTTPException(403, "Domain is suspended by moderation")
     return domain
 
 
@@ -107,7 +109,7 @@ def records(domain_id: int, user: User = Depends(current_user), db: Session = De
 
 @router.post("/{domain_id}/dns/records", status_code=201)
 def add_record(domain_id: int, body: RecordRequest, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    domain = owned(db, user, domain_id, True)
+    domain = owned(db, user, domain_id, True, require_active=True)
     clean_value = body.value.strip()
     _validate_rrset(domain, body.type, clean_value, body.ttl)
     rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id)))
@@ -144,7 +146,7 @@ def add_record(domain_id: int, body: RecordRequest, user: User = Depends(current
 
 @router.put("/{domain_id}/dns/records")
 def save(domain_id: int, body: SaveRecordBody, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    domain = owned(db, user, domain_id, True)
+    domain = owned(db, user, domain_id, True, require_active=True)
     clean_value = body.value.strip()
     _validate_rrset(domain, body.type, clean_value, body.ttl)
     rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id)))
@@ -231,7 +233,7 @@ def update_record(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    domain = owned(db, user, domain_id, True)
+    domain = owned(db, user, domain_id, True, require_active=True)
     rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id)))
     record = next((r for r in rows if r.id == record_id), None)
     if not record:
@@ -257,7 +259,7 @@ def update_record(
 
 @router.post("/{domain_id}/dns/records/{record_id}/retry")
 def retry_record(domain_id: int, record_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    owned(db, user, domain_id, True)
+    owned(db, user, domain_id, True, require_active=True)
     record = db.scalar(select(DNSRecord).where(DNSRecord.domain_id == domain_id, DNSRecord.id == record_id))
     if not record:
         raise HTTPException(404, "Record not found")
@@ -273,7 +275,7 @@ def retry_record(domain_id: int, record_id: int, user: User = Depends(current_us
 
 @router.delete("/{domain_id}/dns/records/{target}", status_code=204)
 def remove(domain_id: int, target: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    owned(db, user, domain_id, True)
+    owned(db, user, domain_id, True, require_active=True)
     now = datetime.now(timezone.utc)
     if target.isdigit():
         record = db.scalar(select(DNSRecord).where(DNSRecord.domain_id == domain_id, DNSRecord.id == int(target)))

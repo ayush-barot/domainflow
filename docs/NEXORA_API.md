@@ -211,28 +211,37 @@ Supported record types: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `CAA`, `SRV` (TTL `60
 All `/api/v1/admin/*` endpoints require `user.is_admin == true` (`403 Forbidden` otherwise).
 
 ### `GET /api/v1/admin/stats`
-- Returns `{"users": <int>, "domains": <int>, "live_dns": 0}`.
+- Returns `users`, `active_users`, `suspended_users`, `domains`, `suspended_domains`, `live_dns` (`0`), and `open_reports`.
 
-### `GET /api/v1/admin/users?offset=0&limit=50&q=`
-- Paginated user list (`id`, `email`, `is_admin`), never exposing `password_hash`.
+### `GET /api/v1/admin/users?offset=0&limit=50&q=&role=all&status=all`
+- Paginated user list (`id`, `email`, `display_name`, `is_admin`, `is_active`, `email_verified`, `created_at`), never exposing `password_hash`. Legacy users without recorded signup timestamps return `created_at: null`.
 
-### `GET /api/v1/admin/domains?offset=0&limit=50&q=`
-- Paginated domain registry joined with `owner_email` and `created_at`.
+### `GET /api/v1/admin/users/{user_id}`
+- Returns detailed user account information, owned domains, active session count, and user-specific audit history.
+
+### `PATCH /api/v1/admin/users/{user_id}/status`
+- Activates or suspends a user account (`{"is_active": false, "note": "..."}`), revoking active sessions on suspension and recording an `AuditEvent`. Prevents self-suspension and suspension of the last active administrator (`409`).
+
+### `GET /api/v1/admin/domains?offset=0&limit=50&q=&status=all`
+- Paginated domain registry joined with `owner_email`, `created_at`, and `suspended` moderation status.
+
+### `PATCH /api/v1/admin/domains/{domain_id}/moderation`
+- Suspends or restores a domain (`{"suspended": true, "reason": "..."}`), blocking DNS mutations while suspended and recording an `AuditEvent`.
 
 ### `GET /api/v1/admin/analytics?days=30`
-- Supports `days` in `7..90`. Returns daily UTC counts of currently reserved domains by `created_at` plus `pending_records`, `pending_deletions`, and `open_reports`.
+- Supports `days` in `7..90`. Returns daily UTC reservation counts, monthly reservation counts, daily signup counts for users with recorded `created_at`, `unknown_signup_dates_count`, `pending_records`, `pending_deletions`, `sync_errors`, `recent_sync_errors`, and `open_reports`.
 
 ### `GET /api/v1/admin/export/{registry}`
 - Streams CSV (`registry` in `users` or `domains`) with `Cache-Control: no-store` and spreadsheet formula-injection neutralization (`csv_cell`).
 
-### `GET /api/v1/admin/reports?offset=0&limit=50`
-- Paginated abuse reports ordered newest first.
+### `GET /api/v1/admin/reports?offset=0&limit=50&status=all`
+- Paginated abuse reports ordered newest first with optional status filter.
 
 ### `PATCH /api/v1/admin/reports/{report_id}`
 - Transitions an `open` report to `reviewed` or `dismissed` and writes an `AuditEvent`.
 
-### `GET /api/v1/admin/audit?offset=0&limit=50`
-- Paginated moderation audit events ordered newest first.
+### `GET /api/v1/admin/audit?offset=0&limit=50&action=`
+- Paginated moderation and admin audit events ordered newest first with actor email and optional action filter.
 
 ## Billing & Subscriptions (`/api/v1/billing`)
 

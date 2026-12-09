@@ -50,6 +50,9 @@ class Domain(Base):
     name: Mapped[str] = mapped_column(String(63), unique=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    suspended: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    suspended_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 class DNSRecord(Base):
     __tablename__ = "dns_records"

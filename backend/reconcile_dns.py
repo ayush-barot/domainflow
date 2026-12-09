@@ -13,7 +13,8 @@ from dns import PowerDNSClient, build_rrset_group, fqdn
 
 def reconcile_one(db: Session, adapter, domain_id: int):
     domain = db.scalar(select(Domain).where(Domain.id == domain_id).with_for_update())
-    if domain is None:
+    if domain is None or domain.suspended:
+        db.commit()
         return
     records = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id).order_by(DNSRecord.kind, DNSRecord.id)))
     if not any(r.dirty for r in records):

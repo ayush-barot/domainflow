@@ -89,3 +89,88 @@ def test_admin_analytics_and_csv_exports(client):
     assert "analytics-site" in domains_csv.text
     assert "'=evil@example.com" in domains_csv.text
     assert client.get("/api/v1/admin/export/unknown", headers=admin_headers).status_code == 404
+
+
+def test_admin_user_and_domain_moderation_and_lockout_protection(client):
+    admin_headers = account(client, "lead-admin@example.com")
+    user_headers = account(client, "member@example.com")
+    dom = client.post("/api/v1/domains", json={"name": "member-site"}, headers=user_headers).json()
+    did = dom["id"]
+
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        admin_user = db.scalar(select(User).where(User.email == "lead-admin@example.com"))
+        admin_user.is_admin = True
+        member_user = db.scalar(select(User).where(User.email == "member@example.com"))
+        # Simulate legacy account with unknown registration timestamp
+        member_user.created_at = None
+        db.commit()
+        admin_id = admin_user.id
+        member_id = member_user.id
+    finally:
+        gen.close()
+
+    # Self-suspension blocked (anti-lockout)
+    assert client.patch(
+        f"/api/v1/admin/users/{admin_id}/status",
+        json={"is_active": False, "note": "Self lockout attempt"},
+        headers=admin_headers,
+    ).status_code == 409
+
+    # Non-admin denied
+    assert client.patch(
+        f"/api/v1/admin/users/{member_id}/status",
+        json={"is_active": False, "note": "Unauthorized"},
+        headers=user_headers,
+    ).status_code == 403
+
+    # User details and unknown legacy signup tracking
+    detail = client.get(f"/api/v1/admin/users/{member_id}", headers=admin_headers).json()
+    assert detail["created_at"] is None
+    assert detail["domains"][0]["name"] == "member-site"
+    analytics = client.get("/api/v1/admin/analytics?days=7", headers=admin_headers).json()
+    assert analytics["unknown_signup_dates_count"] == 1
+    assert analytics["monthly_reservations"][0]["count"] == 1
+
+    # Suspend domain -> blocks DNS modifications
+    mod = client.patch(
+        f"/api/v1/admin/domains/{did}/moderation",
+        json={"suspended": True, "reason": "Abuse policy hold"},
+        headers=admin_headers,
+    )
+    assert mod.status_code == 200 and mod.json()["suspended"] is True
+    assert client.put(
+        f"/api/v1/domains/{did}/dns/records",
+        json={"type": "A", "value": "8.8.8.8", "ttl": 300},
+        headers=user_headers,
+    ).status_code == 403
+    assert len(client.get("/api/v1/admin/domains?status=suspended", headers=admin_headers).json()) == 1
+
+    # Unsuspend domain -> restores DNS edits
+    assert client.patch(
+        f"/api/v1/admin/domains/{did}/moderation",
+        json={"suspended": False, "reason": "Issue resolved"},
+        headers=admin_headers,
+    ).json()["suspended"] is False
+
+    # Suspend user -> revokes active session immediately
+    assert client.patch(
+        f"/api/v1/admin/users/{member_id}/status",
+        json={"is_active": False, "note": "Terms violation"},
+        headers=admin_headers,
+    ).json()["is_active"] is False
+    assert client.get("/api/v1/auth/me", headers=user_headers).status_code == 401
+    assert len(client.get("/api/v1/admin/users?status=suspended", headers=admin_headers).json()) == 1
+
+    # Reactivate user
+    assert client.patch(
+        f"/api/v1/admin/users/{member_id}/status",
+        json={"is_active": True, "note": "Appeal approved"},
+        headers=admin_headers,
+    ).json()["is_active"] is True
+
+    # Audit log captures moderation actions with action filter
+    user_audits = client.get("/api/v1/admin/audit?action=user.", headers=admin_headers).json()
+    assert len(user_audits) == 2
+    assert user_audits[0]["actor_email"] == "lead-admin@example.com"
