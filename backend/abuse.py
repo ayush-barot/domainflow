@@ -1,7 +1,7 @@
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from auth import current_user
 from admin import require_admin
@@ -24,9 +24,20 @@ def serialize(row):
 @router.post("/abuse/reports", status_code=201)
 def report(body: ReportBody, user: User = Depends(current_user), db: Session = Depends(get_db)):
     name = normalize(body.name)
+    # Serialize submissions by reporter to enforce quotas across workers.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     if not db.scalar(select(Domain.id).where(Domain.name == name)):
         raise HTTPException(404, "Domain not found")
-    row = AbuseReport(name=name, reason=body.reason, reporter_id=user.id, status="open")
+    reason = body.reason.strip()
+    if len(reason) < 10:
+        raise HTTPException(422, "Provide at least 10 non-padding characters")
+    pending = select(AbuseReport.id).where(AbuseReport.reporter_id == user.id, AbuseReport.status == "open")
+    if db.scalar(pending.where(AbuseReport.name == name).limit(1)) is not None:
+        raise HTTPException(409, "You already have an open report for this name")
+    count = db.scalar(select(func.count()).select_from(AbuseReport).where(AbuseReport.reporter_id == user.id, AbuseReport.status == "open"))
+    if count >= 10:
+        raise HTTPException(429, "Ten open reports per account limit reached")
+    row = AbuseReport(name=name, reason=reason, reporter_id=user.id, status="open")
     db.add(row)
     db.commit()
     db.refresh(row)
