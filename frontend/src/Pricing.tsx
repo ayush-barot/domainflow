@@ -1,0 +1,4 @@
+export default function Pricing(){
+ const plans=[{name:'Free',price:'$0',quota:'1 planned reservation',items:['Personal projects','Basic DNS management']},{name:'Pro',price:'$4.99',quota:'10 planned reservations',items:['Developer projects','Advanced DNS management']},{name:'Business',price:'$14.99',quota:'50 planned reservations',items:['Multiple projects','Team-oriented features']}];
+ return <section className="features" id="pricing"><div className="sectiontag">PROPOSED PLANS</div><h2>Choose your future workspace.</h2><p className="muted">Pricing preview only. Paid subscriptions, billing and public DNS are not available. All existing accounts retain their five-name preview quota.</p><div className="cards">{plans.map(p=><article key={p.name}><h3>{p.name}</h3><h2>{p.price}<small> / month</small></h2><p>{p.quota}</p><ul>{p.items.map(item=><li key={item}>{item}</li>)}</ul><p className="muted">Planned · not purchasable</p></article>)}</div></section>;
+}
