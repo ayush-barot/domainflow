@@ -1,0 +1,21 @@
+# Replace portal.example.org with a hostname you control.
+# Install certificate before enabling this configuration.
+server {
+    listen 80;
+    server_name portal.example.org;
+    return 301 https://portal.example.org$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name portal.example.org;
+    ssl_certificate /etc/letsencrypt/live/portal.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/portal.example.org/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 32k;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
