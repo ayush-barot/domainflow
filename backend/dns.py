@@ -59,7 +59,10 @@ class PowerDNSClient:
 
     def replace(self, label: str, record: RecordRequest):
         rrset = build_rrset(label, self.zone, record)
-        response = self.client.patch("api/v1/servers/localhost/zones/" + self.zone, json={"rrsets": [rrset]})
+        self.apply([rrset])
+
+    def apply(self, rrsets):
+        response = self.client.patch("api/v1/servers/localhost/zones/" + self.zone, json={"rrsets": rrsets})
         response.raise_for_status()
 
 @router.post("/{domain_id}/dns/preview")
