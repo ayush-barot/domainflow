@@ -35,3 +35,17 @@ def test_registration_login_and_me(client):
     assert client.post("/api/v1/auth/login", json={**body, "password": "wrong-password-123"}).status_code == 401
     assert client.get("/api/v1/auth/me").status_code == 401
     assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid"}).status_code == 401
+
+
+def test_password_change_revokes_old_session(client):
+    body = {"email":"change@example.com","password":"original-password-123"}
+    old = client.post("/api/v1/auth/register", json=body).json()["access_token"]
+    headers = {"Authorization":"Bearer "+old}
+    path = "/api/v1/auth/change-password"
+    assert client.post(path, json={"current_password":"incorrect-password","new_password":"updated-password-123"},headers=headers).status_code == 401
+    result = client.post(path, json={"current_password":body["password"],"new_password":"updated-password-123"},headers=headers)
+    assert result.status_code == 200
+    assert client.get("/api/v1/auth/me",headers=headers).status_code == 401
+    assert client.get("/api/v1/auth/me",headers={"Authorization":"Bearer "+result.json()["access_token"]}).status_code == 200
+    assert client.post("/api/v1/auth/login",json=body).status_code == 401
+    assert client.post("/api/v1/auth/login",json={**body,"password":"updated-password-123"}).status_code == 200
