@@ -122,7 +122,14 @@ def main():
         or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)
     ):
         raise SystemExit("Use a delegated operator-controlled zone")
-    adapter = PowerDNSClient(os.environ["PDNS_API_URL"], os.environ["PDNS_API_KEY"], zone)
+    provider = os.getenv("DNS_PROVIDER", "powerdns")
+    if provider == "cloudflare":
+        from cloudflare_dns import CloudflareDNSClient
+        adapter = CloudflareDNSClient(os.environ["CF_DNS_API_TOKEN"], os.environ["CF_DNS_ZONE_ID"], zone)
+    elif provider == "powerdns":
+        adapter = PowerDNSClient(os.environ["PDNS_API_URL"], os.environ["PDNS_API_KEY"], zone)
+    else:
+        raise SystemExit("Unsupported DNS provider")
     failed = 0
     try:
         with Session(get_engine(os.environ["DATABASE_URL"])) as db:
