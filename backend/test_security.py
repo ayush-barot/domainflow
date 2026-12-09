@@ -51,3 +51,30 @@ def test_throttled_response_headers(client):
     assert response.status_code == 429
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_duplicate_abuse_reports(client):
+    owner = account(client, "owner@example.com")
+    other = account(client, "other@example.com")
+    assert client.post("/api/v1/domains", json={"name":"portfolio"}, headers=owner).status_code == 201
+    url = "/api/v1/abuse/reports"
+    body = {"name":"portfolio","reason":"Example report for testing"}
+    assert client.post(url, json={**body,"reason":"             "},headers=owner).status_code == 422
+    assert client.post(url,json=body,headers=owner).status_code == 201
+    assert client.post(url,json=body,headers=owner).status_code == 409
+    assert client.post(url,json=body,headers=other).status_code == 201
+
+def test_open_report_quota(client):
+    owner = account(client, "reporter@example.com")
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        from db import Domain, AbuseReport
+        user = db.scalar(select(User).where(User.email == "reporter@example.com"))
+        for i in range(10):
+            db.add(AbuseReport(name=f"existing-{i}", reporter_id=user.id, reason="Synthetic report",status="open"))
+        db.add(Domain(name="portfolio",owner_id=user.id))
+        db.commit()
+    finally:
+        gen.close()
+    assert client.post("/api/v1/abuse/reports",json={"name":"portfolio","reason":"Example quota test"},headers=owner).status_code == 429
