@@ -21,6 +21,7 @@ export default function WorkspaceAnalytics({ token, domainCount }: { token: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [chartMode, setChartMode] = useState<'count'|'share'>('count');
 
   useEffect(() => {
     const c = new AbortController();
@@ -71,6 +72,15 @@ export default function WorkspaceAnalytics({ token, domainCount }: { token: stri
                 <h3>{n}</h3>
               </article>
             ))}
+          </div>
+          <div className="analytics-visuals">
+            <article className="analytics-chart">
+              <div className="chart-heading"><div><span className="sectiontag">CAPACITY</span><h4>Reservation usage</h4></div><span className="badge">Current snapshot</span></div>
+              <div className="quota-display"><svg viewBox="0 0 120 120" role="img" aria-label={`${data.reservations} of ${data.quota} reservations used`}><circle cx="60" cy="60" r="48" className="quota-track"/><circle cx="60" cy="60" r="48" className="quota-fill" pathLength="100" strokeDasharray={`${Math.min(100,100*data.reservations/Math.max(1,data.quota))} 100`} transform="rotate(-90 60 60)"/><text x="60" y="58" textAnchor="middle" className="quota-number">{data.reservations}/{data.quota}</text><text x="60" y="74" textAnchor="middle" className="quota-label">USED</text></svg><div><strong>{data.remaining} remaining</strong><p className="muted">Based on your current reservation allowance.</p></div></div>
+            </article>
+            <article className="analytics-chart"><div className="chart-heading"><div><span className="sectiontag">DNS INVENTORY</span><h4>Record mix</h4></div><div className="chart-toggle" aria-label="Chart display"><button type="button" aria-pressed={chartMode==='count'} onClick={()=>setChartMode('count')}>Count</button><button type="button" aria-pressed={chartMode==='share'} onClick={()=>setChartMode('share')}>Share</button></div></div>
+              {total===0?<div className="chart-empty"><span>∅</span><strong>No saved records yet</strong><small>Configure DNS to populate this chart.</small></div>:<div className="record-bars">{Object.entries(data.record_types).sort(([a],[b])=>a.localeCompare(b)).map(([kind,n])=><div className="record-bar" key={kind}><span>{kind}</span><meter min={0} max={Math.max(total,1)} value={n} aria-label={kind+' record share'}/><strong>{chartMode==='count'?n:Math.round(100*n/total)+'%'}</strong></div>)}</div>}
+            </article>
           </div>
           <h4>Saved record distribution</h4>
           <div className="tablewrap">

@@ -49,6 +49,7 @@ export default function DnsHealth({ token, domainId }: { token: string; domainId
       {error && <p role="alert" className="error">{error}</p>}
       {result && (
         <>
+          <div className="diagnostic-grid"><article><span className="muted">Record validation</span><h4>{result.checks.filter(r=>r.valid).length}/{result.checks.length}</h4><meter min={0} max={Math.max(1,result.checks.length)} value={result.checks.filter(r=>r.valid).length}/></article><article><span className="muted">CNAME conflicts</span><h4>{result.conflict?'Detected':'None detected'}</h4></article><article><span className="muted">Public DNS / TLS</span><h4>Not checked</h4></article></div>
           <p>
             Reservation: {result.name} · {result.conflict ? 'CNAME conflict detected' : 'No CNAME conflict detected'}
           </p>

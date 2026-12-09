@@ -44,6 +44,7 @@ def test_browser_workflow():
         expect(page.get_by_role("navigation", name="Workspace sections").get_by_role("link", name="Analytics")).to_have_attribute("aria-current", "location")
         expect(page.get_by_role("heading", name="Platform administration")).to_have_count(0)
         expect(page.locator("#claim-name")).to_have_value("browser-portfolio")
+        expect(page.get_by_role("link", name="Explore analytics")).to_be_visible()
         page.get_by_role("button", name="Reserve name").click()
         expect(page.locator(".domainrow").get_by_text("browser-portfolio", exact=True)).to_be_visible()
         page.locator("#workspace").screenshot(path=OUT / "workspace.png", animations="disabled")

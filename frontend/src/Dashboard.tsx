@@ -404,6 +404,11 @@ export default function Dashboard() {
                 <h3>{Math.max(0, 5 - domains.length)}</h3><meter aria-label="Used reservation quota" min={0} max={5} value={Math.min(5,domains.length)}/>
               </article>
             </div>
+            <div className="quick-actions" aria-label="Workspace quick actions">
+              <a href="#reservations"><NavIcon name="globe"/><span><strong>Manage domains</strong><small>Reservations and DNS</small></span><span aria-hidden="true">↗</span></a>
+              <a href="#analytics"><NavIcon name="chart"/><span><strong>Explore analytics</strong><small>Usage and record mix</small></span><span aria-hidden="true">↗</span></a>
+              <a href="#developer-api"><NavIcon name="code"/><span><strong>Developer tools</strong><small>Manage API access</small></span><span aria-hidden="true">↗</span></a>
+            </div>
             <form className="accountpanel" onSubmit={claim}>
               <label htmlFor="claim-name">Reserve a name</label>
               <input
@@ -466,7 +471,7 @@ export default function Dashboard() {
                             <strong>{d.name}</strong>
                           </td>
                           <td>{d.created_at ? new Date(d.created_at).toLocaleString() : 'Not available'}</td>
-                          <td>{d.dns_active ? 'Active' : 'Inactive · reserved'}</td>
+                          <td><span className={d.dns_active?"domain-status is-active":"domain-status"}>{d.dns_active ? 'Active' : 'Inactive · reserved'}</span></td>
                           <td>
                             <div className="domainactions">
                               <button
