@@ -30,3 +30,8 @@ app.include_router(admin_router)
 
 from records import router as records_router
 app.include_router(records_router)
+
+from abuse import router as abuse_router
+from security import protect
+app.include_router(abuse_router)
+app.middleware('http')(protect)
