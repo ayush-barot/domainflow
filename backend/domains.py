@@ -1,7 +1,7 @@
 import re
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from auth import current_user
@@ -35,6 +35,10 @@ def claim(body: DomainRequest, user: User = Depends(current_user), db: Session =
     name = normalize(body.name)
     if name in RESERVED:
         raise HTTPException(409, "Reserved name")
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    count = db.scalar(select(func.count()).select_from(Domain).where(Domain.owner_id == user.id))
+    if count >= 5:
+        raise HTTPException(409, "Five-domain account limit reached")
     domain = Domain(name=name, owner_id=user.id)
     db.add(domain)
     try:
