@@ -11,6 +11,10 @@
     {
       "source": "/health",
       "destination": "/api/index"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
     }
   ],
   "functions": {
