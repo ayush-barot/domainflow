@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from auth import current_user
 from billing import get_entitlements
 from db import Domain, DNSRecord, User, get_db
+from workspace_events import record_user_event
 
 router = APIRouter(prefix="/api/v1/domains", tags=["domains"])
 RESERVED = {"www", "api", "admin", "mail", "dns", "ns1", "ns2", "support", "app", "localhost", "autodiscover", "autoconfig", "status", "security", "abuse"}
@@ -53,6 +54,16 @@ def claim(body: DomainRequest, user: User = Depends(current_user), db: Session =
         raise HTTPException(409, f"{label} account limit reached")
     domain = Domain(name=name, owner_id=user.id)
     db.add(domain)
+    record_user_event(
+        db,
+        user.id,
+        "domain",
+        "domain.reserved",
+        name,
+        f"Reserved internal name '{name}'",
+        notify_title="Domain reserved",
+        notify_message=f"'{name}' has been reserved in your Nexora workspace.",
+    )
     try:
         db.commit()
     except IntegrityError:
@@ -85,6 +96,17 @@ def release(domain_id: int, user: User = Depends(current_user), db: Session = De
         raise HTTPException(404, "Domain not found")
     if db.scalar(select(DNSRecord.id).where(DNSRecord.domain_id == domain_id).limit(1)) is not None:
         raise HTTPException(409, "DNS records must be removed and reconciled before releasing domain")
+    released_name = domain.name
     db.delete(domain)
+    record_user_event(
+        db,
+        user.id,
+        "domain",
+        "domain.released",
+        released_name,
+        f"Released reservation '{released_name}'",
+        notify_title="Domain released",
+        notify_message=f"Reservation '{released_name}' was released from your workspace.",
+    )
     db.commit()
     return Response(status_code=204)

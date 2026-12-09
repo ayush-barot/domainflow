@@ -53,4 +53,9 @@ from developer_tools import router as tools_router
 app.include_router(tools_router)
 from billing import router as billing_router
 app.include_router(billing_router)
+from workspace_events import router as workspace_events_router
+app.include_router(workspace_events_router)
+from developer_api import dev_router, keys_router
+app.include_router(keys_router)
+app.include_router(dev_router)
 app.middleware('http')(protect)

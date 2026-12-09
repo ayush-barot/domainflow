@@ -284,3 +284,30 @@ Payment processing is disabled by default (`BILLING_PROVIDER=disabled`, `BILLING
   - `503 Service Unavailable`: Webhooks disabled when `BILLING_PROVIDER=disabled`
   - `400 Bad Request`: Signature verification failed
   - `200 OK`: Idempotently processes lifecycle/invoice events (`processed` or `duplicate_ignored`)
+
+## Notifications & Activity History
+
+### `GET /api/v1/notifications?offset=0&limit=20&unread_only=false`
+- **Access:** Bearer JWT required
+- Returns `unread_count` and paginated persistent notifications for the authenticated user.
+
+### `POST /api/v1/notifications/{notification_id}/read` & `POST /api/v1/notifications/read-all`
+- **Access:** Bearer JWT required
+- Marks one owned notification or all unread notifications for the user as read.
+
+### `GET /api/v1/activity?offset=0&limit=25&category=all`
+- **Access:** Bearer JWT required
+- Returns ownership-scoped activity events (`category` in `all`, `domain`, `dns`, `security`, `api`).
+
+## Developer API Keys & Scoped Developer API
+
+### `GET /api/v1/developer/keys`, `POST /api/v1/developer/keys`, `DELETE /api/v1/developer/keys/{key_id}`
+- **Access:** Bearer JWT required (Developer API keys cannot manage keys)
+- Creates/lists/revokes API keys (`nxk_...`). Only a SHA-256 digest is stored; the plaintext key is returned once upon creation. Scopes: `domains:read`, `domains:write`, `dns:read`, `dns:write`, `tools:read`.
+
+### Developer API (`/api/v1/dev/*`)
+- **Access:** `X-API-Key: nxk_...` header (60 requests / 60s per key). Developer keys never grant admin, billing, or password-management access.
+- `GET /api/v1/dev/whoami` — Key metadata and scopes
+- `GET /api/v1/dev/availability?name=<label>` (`tools:read` or `domains:read`)
+- `GET /api/v1/dev/domains` (`domains:read`) & `POST /api/v1/dev/domains` (`domains:write`)
+- `GET /api/v1/dev/domains/{domain_id}/dns` (`dns:read`) & `POST /api/v1/dev/domains/{domain_id}/dns` (`dns:write`)

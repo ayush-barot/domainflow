@@ -338,6 +338,17 @@ def logout_all_sessions(
     locked.session_version += 1
     for sess in db.scalars(select(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))):
         sess.revoked_at = now
+    from workspace_events import record_user_event
+    record_user_event(
+        db,
+        user.id,
+        "security",
+        "security.password_reset",
+        user.email,
+        "Password reset via recovery token; previous sessions invalidated",
+        notify_title="Password reset",
+        notify_message="Your password was reset and all previous sessions were revoked.",
+    )
     db.commit()
     clear_refresh_cookie(response, request)
     return {"status": "all_sessions_revoked"}
@@ -418,6 +429,17 @@ def change_password(
     locked.session_version += 1
     for sess in db.scalars(select(AuthSession).where(AuthSession.user_id == locked.id, AuthSession.revoked_at.is_(None))):
         sess.revoked_at = now
+    from workspace_events import record_user_event
+    record_user_event(
+        db,
+        locked.id,
+        "security",
+        "security.password_changed",
+        locked.email,
+        "Account password updated; previous sessions invalidated",
+        notify_title="Password changed",
+        notify_message="Your account password was changed and previous sessions were revoked.",
+    )
     db.flush()
     return create_session_response(db, locked, request, response)
 
@@ -476,6 +498,17 @@ def confirm_email_verification(body: TokenConfirm, db: Session = Depends(get_db)
     row.used_at = now
     user.email_verified = True
     user.email_verified_at = now
+    from workspace_events import record_user_event
+    record_user_event(
+        db,
+        user.id,
+        "security",
+        "security.email_verified",
+        user.email,
+        "Account email address verified",
+        notify_title="Email verified",
+        notify_message="Your email address has been verified.",
+    )
     db.commit()
     return {"status": "verified", "email_verified": True}
 
@@ -516,5 +549,16 @@ def reset_password(body: ResetPasswordBody, db: Session = Depends(get_db)):
     user.session_version += 1
     for sess in db.scalars(select(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))):
         sess.revoked_at = now
+    from workspace_events import record_user_event
+    record_user_event(
+        db,
+        user.id,
+        "security",
+        "security.password_reset",
+        user.email,
+        "Password reset via recovery token; previous sessions invalidated",
+        notify_title="Password reset",
+        notify_message="Your password was reset and all previous sessions were revoked.",
+    )
     db.commit()
     return {"status": "password_reset"}

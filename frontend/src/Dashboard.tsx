@@ -3,6 +3,9 @@ import { useState, useEffect, type FormEvent } from 'react';
 import DnsRecords from './DnsRecords';
 import DnsHealth from './DnsHealth';
 import WorkspaceAnalytics from './WorkspaceAnalytics';
+import NotificationsCenter from './NotificationsCenter';
+import ActivityHistory from './ActivityHistory';
+import DeveloperApiPanel from './DeveloperApiPanel';
 import Billing from './Billing';
 import AccountSettings, { type Account } from './AccountSettings';
 import ConfirmDialog from './ConfirmDialog';
@@ -83,6 +86,7 @@ export default function Dashboard() {
   const pagedDomains = filtered.slice(domainPage * pageSize, (domainPage + 1) * pageSize);
   const [selected, setSelected] = useState<number | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<Domain | null>(null);
+  const [eventBump, setEventBump] = useState(0);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -235,6 +239,7 @@ export default function Dashboard() {
       const domain = await api<Domain>('/domains', token, 'POST', { name });
       setDomains((old) => [...old, domain]);
       setName('');
+      setEventBump((v) => v + 1);
       setMessage('Name reserved in the local registry. DNS is not active.');
     });
   }
@@ -249,6 +254,7 @@ export default function Dashboard() {
         setSelected(null);
       }
       setReleaseTarget(null);
+      setEventBump((v) => v + 1);
       setMessage('Reservation released.');
     });
   }
@@ -264,7 +270,9 @@ export default function Dashboard() {
           <a href="#reservations">My domains</a>
           <a href="#analytics">Analytics</a>
           <a href="#billing">Billing</a>
-          <a href="#notifications">Alerts</a>
+          <a href="#notifications">Notifications</a>
+          <a href="#activity">Activity</a>
+          <a href="#developer-api">Developer API</a>
           <a href="#security">Settings</a>
           <a href="#support">Help and support</a>
           {account.is_admin && <a href="/admin">Admin console ↗</a>}
@@ -510,6 +518,9 @@ export default function Dashboard() {
               </>
             )}
             <WorkspaceAnalytics token={token} domainCount={domains.length} />
+            <NotificationsCenter token={token} refreshKey={eventBump} />
+            <ActivityHistory token={token} refreshKey={eventBump} />
+            <DeveloperApiPanel token={token} onChanged={() => setEventBump((v) => v + 1)} />
             <Billing token={token} domainCount={domains.length} />
             <AccountSettings
               token={token}

@@ -370,13 +370,44 @@ def diagnostics_probe(
 
 @router.get("/workspace-summary")
 def workspace_summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import func
     from billing import get_entitlements
+    from db import ActivityEvent, ApiKey, Notification
 
     ent = get_entitlements(db, user)
     quota = ent["effective_domain_quota"]
     domains = list(db.scalars(select(Domain).where(Domain.owner_id == user.id).order_by(Domain.created_at.desc(), Domain.id.desc())))
     records = list(
         db.scalars(select(DNSRecord).join(Domain, DNSRecord.domain_id == Domain.id).where(Domain.owner_id == user.id))
+    )
+    cutoff_30d = datetime.now(timezone.utc) - timedelta(days=30)
+    activity_30d = (
+        db.scalar(
+            select(func.count())
+            .select_from(ActivityEvent)
+            .where(ActivityEvent.user_id == user.id, ActivityEvent.created_at >= cutoff_30d)
+        )
+        or 0
+    )
+    unread_notifications = (
+        db.scalar(
+            select(func.count())
+            .select_from(Notification)
+            .where(Notification.user_id == user.id, Notification.read_at.is_(None))
+        )
+        or 0
+    )
+    active_api_keys = (
+        db.scalar(
+            select(func.count())
+            .select_from(ApiKey)
+            .where(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None))
+        )
+        or 0
+    )
+    total_api_usage = (
+        db.scalar(select(func.coalesce(func.sum(ApiKey.usage_count), 0)).where(ApiKey.user_id == user.id)) or 0
     )
     return {
         "reservations": len(domains),
@@ -387,6 +418,10 @@ def workspace_summary(user: User = Depends(current_user), db: Session = Depends(
         "pending_deletions": sum(1 for r in records if r.deleted),
         "record_types": {kind: sum(1 for r in records if r.kind == kind and not r.deleted) for kind in SUPPORTED_TYPES},
         "recent_reservations": [{"name": d.name, "created_at": d.created_at} for d in domains[:5]],
+        "activity_count_30d": int(activity_30d),
+        "unread_notifications": int(unread_notifications),
+        "active_api_keys": int(active_api_keys),
+        "total_api_usage": int(total_api_usage),
         "scope": "current_owned_registry",
         "public_dns_verified": False,
     }

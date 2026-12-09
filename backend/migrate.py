@@ -20,6 +20,7 @@ def main():
         conn.exec_driver_sql((Path(__file__).parent / "migrations" / "005_advanced_dns.sql").read_text())
         conn.exec_driver_sql((Path(__file__).parent / "migrations" / "006_admin_moderation.sql").read_text())
         conn.exec_driver_sql((Path(__file__).parent / "migrations" / "007_security_rate_limits.sql").read_text())
+        conn.exec_driver_sql((Path(__file__).parent / "migrations" / "008_phase8_workspace_api.sql").read_text())
     print("Known development schema initialized or upgraded")
 
 if __name__ == "__main__":

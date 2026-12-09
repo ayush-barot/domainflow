@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from auth import current_user
 from db import DNSRecord, DNSRecordHistory, Domain, User, get_db
 from dns import RecordRequest, SUPPORTED_TYPES, build_rrset
+from workspace_events import record_user_event
 
 router = APIRouter(prefix="/api/v1/domains", tags=["dns records"])
 TYPES = set(SUPPORTED_TYPES)
@@ -126,6 +127,7 @@ def add_record(domain_id: int, body: RecordRequest, user: User = Depends(current
         existing.updated_at = now
         record = existing
         _record_history(db, domain_id, user.id, "restored", body.type, clean_value, body.ttl)
+        record_user_event(db, user.id, "dns", "dns.restored", f"{domain.name} ({body.type})", f"Restored {body.type} record '{clean_value}'")
     else:
         record = DNSRecord(
             domain_id=domain_id,
@@ -139,6 +141,16 @@ def add_record(domain_id: int, body: RecordRequest, user: User = Depends(current
         )
         db.add(record)
         _record_history(db, domain_id, user.id, "created", body.type, clean_value, body.ttl)
+        record_user_event(
+            db,
+            user.id,
+            "dns",
+            "dns.created",
+            f"{domain.name} ({body.type})",
+            f"Saved {body.type} record '{clean_value}'",
+            notify_title="DNS configuration updated",
+            notify_message=f"Added {body.type} record ({clean_value}) on '{domain.name}'. Pending operator sync.",
+        )
     db.commit()
     db.refresh(record)
     return serialize(record)
@@ -220,6 +232,16 @@ def save(domain_id: int, body: SaveRecordBody, user: User = Depends(current_user
             db.add(record)
             _record_history(db, domain_id, user.id, "created", body.type, clean_value, body.ttl)
 
+    record_user_event(
+        db,
+        user.id,
+        "dns",
+        "dns.created",
+        f"{domain.name} ({body.type})",
+        f"Saved {body.type} record '{clean_value}'",
+        notify_title="DNS configuration updated",
+        notify_message=f"Saved {body.type} record ({clean_value}) on '{domain.name}'. Pending operator sync.",
+    )
     db.commit()
     db.refresh(record)
     return serialize(record)
@@ -252,6 +274,7 @@ def update_record(
     record.sync_error = None
     record.updated_at = now
     _record_history(db, domain_id, user.id, action, record.kind, clean_value, body.ttl)
+    record_user_event(db, user.id, "dns", f"dns.{action}", f"{domain.name} ({record.kind})", f"{action.capitalize()} {record.kind} record '{clean_value}'")
     db.commit()
     db.refresh(record)
     return serialize(record)
@@ -286,6 +309,7 @@ def remove(domain_id: int, target: str, user: User = Depends(current_user), db: 
         record.sync_error = None
         record.updated_at = now
         _record_history(db, domain_id, user.id, "deleted", record.kind, record.value, record.ttl)
+        record_user_event(db, user.id, "dns", "dns.deleted", f"{domain_id} ({record.kind})", f"Queued deletion for {record.kind} '{record.value}'")
     else:
         if target not in TYPES:
             raise HTTPException(404, "Record not found")
@@ -298,6 +322,7 @@ def remove(domain_id: int, target: str, user: User = Depends(current_user), db: 
             record.sync_error = None
             record.updated_at = now
             _record_history(db, domain_id, user.id, "deleted", record.kind, record.value, record.ttl)
+        record_user_event(db, user.id, "dns", "dns.deleted", f"{domain_id} ({target})", f"Queued deletion for {target} records")
     db.commit()
     return Response(status_code=204)
 
