@@ -15,7 +15,7 @@ def test_browser_workflow():
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(BASE)
-        expect(page.get_by_role("heading", name="Your name. Your space online.")).to_be_visible()
+        expect(page.get_by_role("heading", name="Your digital identity. Starts here.")).to_be_visible()
         page.screenshot(path=OUT / "landing.png", full_page=True, animations="disabled")
         page.locator("#domain").fill("browser-portfolio")
         page.get_by_role("button", name="Check availability").click()
@@ -63,7 +63,7 @@ def test_browser_workflow():
         assert not errors, errors
         mobile = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1, is_mobile=True, has_touch=True)
         mobile.goto(BASE)
-        expect(mobile.get_by_role("heading", name="Your name. Your space online.")).to_be_visible()
+        expect(mobile.get_by_role("heading", name="Your digital identity. Starts here.")).to_be_visible()
         assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         mobile.screenshot(path=OUT / "mobile.png", full_page=True, animations="disabled")
         browser.close()
