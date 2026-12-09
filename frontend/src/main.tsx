@@ -1,6 +1,7 @@
 import React, {useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import Dashboard from './Dashboard';
 
 const features = [
  ['01','Find your name','Validate a DNS-compatible name before registering.'],
@@ -15,19 +16,19 @@ function App(){
  async function search(e:FormEvent){
   e.preventDefault(); setBusy(true); setError(false); setMessage('');
   try{
-   const res=await fetch('/api/v1/domains/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+   const res=await fetch('/api/v1/domains/availability?'+new URLSearchParams({name}));
    if(!res.ok){setError(true);setMessage(res.status===422?'Use 1–63 letters, digits or hyphens, with no leading or trailing hyphen.':'Validation failed. Please try again.');return;}
    const result=await res.json();
-   setError(result.reserved);
-   setMessage(result.reserved?'This name is reserved.':result.name+' is a valid DNS label. Availability and registration are not active yet.');
+   setError(!result.available);
+   setMessage(result.available?result.name+' is available in the local registry. Sign in to reserve it.':'This name is reserved or taken.');
   }catch{setError(true);setMessage('Cannot reach the validation service. Please try again later.');}
   finally{setBusy(false);}
  }
- return <><header><a className="brand" href="#home"><span className="logo">◈</span> DomainFlow<span className="dot">.</span></a><nav><a href="#features">Features</a><a href="#roadmap">Roadmap</a></nav><a className="navcta" href="#search">Try name search ↗</a></header>
+ return <><header><a className="brand" href="#home"><span className="logo">◈</span> DomainFlow<span className="dot">.</span></a><nav><a href="#features">Features</a><a href="#roadmap">Roadmap</a></nav><a className="navcta" href="#workspace">Workspace ↗</a></header>
  <main id="home"><section className="hero"><div className="eyebrow"><span/> INDEPENDENT WEB INFRASTRUCTURE · PREVIEW</div><h1>Your name.<br/><em>Your space online.</em></h1><p className="intro">A self-hosted platform for free subdomains and simple DNS management. Build your identity without locking into a hosting provider.</p>
- <form id="search" onSubmit={search}><label htmlFor="domain">Find your name</label><div className="searchbox"><span className="globe" aria-hidden="true">◎</span><input id="domain" placeholder="your-name" value={name} onChange={e=>{setName(e.target.value);setMessage('');}} required disabled={busy}/><button disabled={busy}>{busy?'Checking…':'Validate name ↗'}</button></div><p className={error?'feedback error':'feedback'} role="status">{message||'Preview mode · No domains are registered or reserved by this search.'}</p></form>
+ <form id="search" onSubmit={search}><label htmlFor="domain">Find your name</label><div className="searchbox"><span className="globe" aria-hidden="true">◎</span><input id="domain" placeholder="your-name" value={name} onChange={e=>{setName(e.target.value);setMessage('');}} required disabled={busy}/><button disabled={busy}>{busy?'Checking…':'Check availability ↗'}</button></div><p className={error?'feedback error':'feedback'} role="status">{message||'Preview mode · No domains are registered or reserved by this search.'}</p></form>
  <div className="trust"><span>✓ Free subdomain goal</span><span>✓ Self-hosted architecture</span><span>✓ No hosting lock-in</span></div></section>
  <section className="features" id="features"><div className="sectiontag">THE PLATFORM</div><h2>Everything starts with a name.</h2><div className="cards">{features.map(([n,t,d])=><article key={n}><span className="num">{n}</span><h3>{t}</h3><p>{d}</p></article>)}</div></section>
- <section className="roadmap" id="roadmap"><div><div className="sectiontag">BUILDING IN PUBLIC</div><h2>Independent by design.</h2><p>DomainFlow is under development. Authentication, registrations, real DNS and HTTPS will follow once the infrastructure is ready.</p></div><a href="https://github.com/ayush-barot/domainflow">Explore the source ↗</a></section></main><footer><span>◈ DomainFlow</span><span>Development preview · No live DNS provisioning</span></footer></>;
+ <section className="roadmap" id="roadmap"><div><div className="sectiontag">BUILDING IN PUBLIC</div><h2>Independent by design.</h2><p>DomainFlow is under development. Account access and local reservations are available in the development source. Public DNS and HTTPS are pending.</p></div><a href="https://github.com/ayush-barot/domainflow">Explore the source ↗</a></section><Dashboard/></main><footer><span>◈ DomainFlow</span><span>Development preview · No live DNS provisioning</span></footer></>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
