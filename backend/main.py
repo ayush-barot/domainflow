@@ -58,4 +58,6 @@ app.include_router(workspace_events_router)
 from developer_api import dev_router, keys_router
 app.include_router(keys_router)
 app.include_router(dev_router)
+from paypal_sandbox import router as paypal_router
+app.include_router(paypal_router)
 app.middleware('http')(protect)
