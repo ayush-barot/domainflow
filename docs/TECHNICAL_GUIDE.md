@@ -1,6 +1,6 @@
-# DomainFlow technical reference
+# Nexora (formerly DomainFlow) technical reference
 
-Historical implementation notes, detailed API references and earlier test results are retained below for reference. For the current project status, see the [main README](../README.md).
+Historical implementation notes and earlier test results are retained below for reference. For the current Nexora API reference, project status, and progress log, see [NEXORA_API.md](NEXORA_API.md), [README.md](../README.md), and [DEVELOPMENT_PROGRESS.md](../DEVELOPMENT_PROGRESS.md).
 
 # DomainFlow
 

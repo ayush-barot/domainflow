@@ -1,11 +1,21 @@
 import os
+import sys
 from pathlib import Path
 import subprocess
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "http://127.0.0.1:8080"
+BASE = os.environ.get("NEXORA_BASE_URL", "http://127.0.0.1:8080")
 OUT = Path("screenshots")
 PASSWORD = "browser-test-password-123"
+
+
+def promote_admin(email: str) -> None:
+    if os.environ.get("NEXORA_LOCAL_PROMOTE") == "1":
+        promote_script = Path(__file__).resolve().parents[2] / "backend" / "promote_admin.py"
+        subprocess.run([sys.executable, str(promote_script), email], check=True)
+    else:
+        subprocess.run(["docker", "compose", "exec", "-T", "api", "python", "promote_admin.py", email], check=True)
+
 
 def test_browser_workflow():
     OUT.mkdir(exist_ok=True)
@@ -51,9 +61,16 @@ def test_browser_workflow():
         page.get_by_role("button", name="Submit report").click()
         expect(page.get_by_text("submitted for review.", exact=False)).to_be_visible()
         page.get_by_role("button", name="Sign out").click()
-        subprocess.run(["docker", "compose", "exec", "-T", "api", "python", "promote_admin.py", "browser@example.com"], check=True)
-        page.locator("#account-password").fill(PASSWORD)
-        page.locator(".accountpanel form").get_by_role("button", name="Sign in").click()
+        page.goto(BASE + "/admin")
+        expect(page.get_by_role("heading", name="Administrator sign in")).to_be_visible()
+        page.locator("#admin-email").fill("browser@example.com")
+        page.locator("#admin-password").fill(PASSWORD)
+        page.locator(".accountpanel").get_by_role("button", name="Sign in").click()
+        expect(page.get_by_text("Administrator access required.")).to_be_visible()
+        expect(page.get_by_role("heading", name="Platform administration")).to_have_count(0)
+        promote_admin("browser@example.com")
+        page.locator("#admin-password").fill(PASSWORD)
+        page.locator(".accountpanel").get_by_role("button", name="Sign in").click()
         expect(page.get_by_role("heading", name="Platform administration")).to_be_visible()
         page.get_by_role("button", name="Review report").click()
         page.locator("#review-note").fill("Synthetic browser test review.")

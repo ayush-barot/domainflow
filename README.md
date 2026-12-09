@@ -111,7 +111,7 @@ Alternatively, configure the environment and run `docker compose up --build`. Se
 
 ## Release status
 
-The upgrade is being developed on `nexora-upgrade`. CI #103 passed for commit `36878b9`; browser run #99 was still running when this status was recorded. Earlier browser run #94 failed at the admin navigation assertion after the administrator console moved to `/admin`. Do not treat this branch as production-ready.
+The upgrade is being developed on `nexora-upgrade` (tracked in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)). Historical baseline runs for `389f732` showed `DomainFlow CI` #105 passing while `DomainFlow Browser` #101 failed after the administrator console moved to `/admin`. Do not treat this branch as production-ready.
 
 - Complete remaining authentication, DNS editor and administrator controls.
 - Isolate preview data and verify backup restoration, security headers and distributed rate limiting.
@@ -120,7 +120,7 @@ The upgrade is being developed on `nexora-upgrade`. CI #103 passed for commit `3
 - Run current regression tests and regenerate screenshots before release.
 - Public DNS and TLS verification require a real delegated parent zone and authoritative DNS infrastructure.
 
-See [release acceptance checklist](deploy/RELEASE_ACCEPTANCE.md) and [current API reference](docs/NEXORA_API.md).
+See [release acceptance checklist](deploy/RELEASE_ACCEPTANCE.md), [current API reference](docs/NEXORA_API.md) and [development progress](DEVELOPMENT_PROGRESS.md).
 
 ## Documentation
 

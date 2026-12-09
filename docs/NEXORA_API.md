@@ -1,0 +1,211 @@
+# Nexora REST API Reference
+
+Base URL: `/api/v1` (plus `/health` at root).
+
+> **Important scope notes:**
+> - Internal domain reservations and DNS desired-state records do not register public domains or publish live DNS records while `DNS_PUBLISH_ENABLED` is disabled.
+> - Developer tools (`POST /api/v1/tools/names`, `GET /api/v1/tools/dns-health/{domain_id}`, `GET /api/v1/tools/workspace-summary`) operate strictly against the local database and rule-based logic; no external network probes or paid AI APIs are used.
+
+## System & Health
+
+### `GET /health`
+- **Access:** Public
+- **Response (`200 OK`):**
+  ```json
+  {
+    "status": "ok",
+    "dns_provisioning": false
+  }
+  ```
+
+## Authentication (`/api/v1/auth`)
+
+Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: "domainflow-api"`). Tokens embed an HMAC stamp of the user's Argon2 password hash so changing the password invalidates previously issued tokens.
+
+### `POST /api/v1/auth/register`
+- **Access:** Public (disabled with `403` when `DOMAINFLOW_PUBLIC_MODE=true`)
+- **Rate limit:** 10 requests / 60s per client IP (shared with `/login` and `/change-password`)
+- **Request body:**
+  ```json
+  {
+    "email": "user@example.com",
+    "password": "at-least-12-characters"
+  }
+  ```
+- **Responses:**
+  - `201 Created`: `{"access_token": "<jwt>", "token_type": "bearer"}`
+  - `403 Forbidden`: Registration closed during private staging
+  - `409 Conflict`: Account could not be registered (duplicate email)
+  - `422 Unprocessable Entity`: Invalid email or password length outside `12..128`
+
+### `POST /api/v1/auth/login`
+- **Access:** Public
+- **Rate limit:** 10 requests / 60s per client IP
+- **Request body:** `{"email": "user@example.com", "password": "..."}`
+- **Responses:**
+  - `200 OK`: `{"access_token": "<jwt>", "token_type": "bearer"}`
+  - `401 Unauthorized`: Invalid credentials
+
+### `GET /api/v1/auth/me`
+- **Access:** Bearer JWT required
+- **Response (`200 OK`):**
+  ```json
+  {
+    "id": 1,
+    "email": "user@example.com",
+    "is_admin": false
+  }
+  ```
+
+### `POST /api/v1/auth/change-password`
+- **Access:** Bearer JWT required
+- **Rate limit:** 10 requests / 60s per client IP
+- **Request body:**
+  ```json
+  {
+    "current_password": "...",
+    "new_password": "..."
+  }
+  ```
+- **Responses:**
+  - `200 OK`: New `{"access_token": "<jwt>", "token_type": "bearer"}`; older tokens are invalidated
+  - `401 Unauthorized`: Current password is incorrect
+  - `422 Unprocessable Entity`: New password matches current password or violates length `12..128`
+
+## Domains (`/api/v1/domains`)
+
+Domain labels must match `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$` (case-normalized to lowercase). Accounts currently have a 5-domain reservation quota.
+
+### `POST /api/v1/domains/validate`
+- **Access:** Public
+- **Request body:** `{"name": "my-portfolio"}`
+- **Response (`200 OK`):**
+  ```json
+  {
+    "name": "my-portfolio",
+    "valid": true,
+    "reserved": false,
+    "availability": "not_checked",
+    "provisioning_enabled": false
+  }
+  ```
+
+### `GET /api/v1/domains/availability?name=<label>`
+- **Access:** Public
+- **Response (`200 OK`):**
+  ```json
+  {
+    "name": "my-portfolio",
+    "available": true,
+    "reserved": false,
+    "scope": "local_registry",
+    "dns_active": false
+  }
+  ```
+
+### `POST /api/v1/domains`
+- **Access:** Bearer JWT required
+- **Request body:** `{"name": "my-portfolio"}`
+- **Responses:**
+  - `201 Created`: `{"id": 1, "name": "my-portfolio", "status": "reserved", "dns_active": false, "created_at": "..."}`
+  - `409 Conflict`: Reserved name, already claimed, or 5-domain quota reached
+
+### `GET /api/v1/domains`
+- **Access:** Bearer JWT required
+- **Response (`200 OK`):** Array of owned domain objects ordered by `id`.
+
+### `DELETE /api/v1/domains/{domain_id}`
+- **Access:** Domain owner only
+- **Responses:**
+  - `204 No Content`: Reservation released
+  - `404 Not Found`: Domain missing or not owned by caller
+  - `409 Conflict`: Domain still has stored DNS records or pending deletion tombstones
+
+## DNS Configuration (`/api/v1/domains/{domain_id}/dns`)
+
+Currently supported record types: `A`, `AAAA`, `CNAME`, `TXT` (one value per type per domain; TTL `60..86400` seconds). `CNAME` cannot coexist with other non-deleted record types.
+
+### `POST /api/v1/domains/{domain_id}/dns/preview`
+- **Access:** Domain owner only
+- **Request body:** `{"type": "CNAME", "value": "example.org", "ttl": 300}`
+- **Response (`200 OK`):** Non-mutating PowerDNS RRset preview (`{"rrset": {...}, "applied": false, "mode": "preview"}`).
+
+### `GET /api/v1/domains/{domain_id}/dns/records`
+- **Access:** Domain owner only
+- **Response (`200 OK`):** Array of `{"type": "A", "value": "8.8.8.8", "ttl": 300, "status": "pending" | "applied_to_server", "deleted": false}`.
+
+### `PUT /api/v1/domains/{domain_id}/dns/records`
+- **Access:** Domain owner only
+- **Request body:** `{"type": "A", "value": "8.8.8.8", "ttl": 300}`
+- **Responses:**
+  - `200 OK`: Saved desired record (`status: "pending"`, `deleted: false`)
+  - `409 Conflict`: `CNAME` coexistence violation
+  - `422 Unprocessable Entity`: Invalid value (e.g. private/loopback IP for `A`/`AAAA`, self-CNAME, non-ASCII `TXT`)
+
+### `DELETE /api/v1/domains/{domain_id}/dns/records/{kind}`
+- **Access:** Domain owner only
+- **Responses:**
+  - `204 No Content`: Record marked `deleted=true, dirty=true` for operator reconciliation
+  - `404 Not Found`: Record or unsupported type not found
+
+## Developer Tools (`/api/v1/tools`)
+
+### `POST /api/v1/tools/names`
+- **Access:** Public
+- **Request body:**
+  ```json
+  {
+    "keywords": "portfolio studio",
+    "style": "modern",
+    "max_length": 24
+  }
+  ```
+  Supported styles: `modern`, `professional`, `minimal`, `startup`, `developer`, `creative`.
+- **Response (`200 OK`):** Rule-based name suggestions (up to 16) checked against the local `domains` table.
+
+### `GET /api/v1/tools/dns-health/{domain_id}`
+- **Access:** Domain owner only
+- **Response (`200 OK`):** Stored-configuration validation, CNAME conflict check, sync states, and recommendations (`public_resolution`, `tls`, and `connectivity` remain `"not_checked"`).
+
+### `GET /api/v1/tools/workspace-summary`
+- **Access:** Bearer JWT required
+- **Response (`200 OK`):** Owner-scoped summary of reservations, quota, configured domains, pending changes/deletions, record type counts, and up to 5 recent reservations.
+
+## Abuse Reporting (`/api/v1/abuse`)
+
+### `POST /api/v1/abuse/reports`
+- **Access:** Bearer JWT required
+- **Request body:** `{"name": "target-label", "reason": "At least 10 characters..."}`
+- **Responses:**
+  - `201 Created`: `{"id": 1, "status": "open"}`
+  - `404 Not Found`: Target domain not in local registry
+  - `409 Conflict`: Reporter already has an open report for this name
+  - `429 Too Many Requests`: Account limit of 10 open reports reached
+
+## Administrator Console (`/api/v1/admin`)
+
+All `/api/v1/admin/*` endpoints require `user.is_admin == true` (`403 Forbidden` otherwise).
+
+### `GET /api/v1/admin/stats`
+- Returns `{"users": <int>, "domains": <int>, "live_dns": 0}`.
+
+### `GET /api/v1/admin/users?offset=0&limit=50&q=`
+- Paginated user list (`id`, `email`, `is_admin`), never exposing `password_hash`.
+
+### `GET /api/v1/admin/domains?offset=0&limit=50&q=`
+- Paginated domain registry joined with `owner_email` and `created_at`.
+
+### `GET /api/v1/admin/analytics?days=30`
+- Supports `days` in `7..90`. Returns daily UTC counts of currently reserved domains by `created_at` plus `pending_records`, `pending_deletions`, and `open_reports`.
+
+### `GET /api/v1/admin/export/{registry}`
+- Streams CSV (`registry` in `users` or `domains`) with `Cache-Control: no-store` and spreadsheet formula-injection neutralization (`csv_cell`).
+
+### `GET /api/v1/admin/reports?offset=0&limit=50`
+- Paginated abuse reports ordered newest first.
+
+### `PATCH /api/v1/admin/reports/{report_id}`
+- Transitions an `open` report to `reviewed` or `dismissed` and writes an `AuditEvent`.
+
+### `GET /api/v1/admin/audit?offset=0&limit=50`
+- Paginated moderation audit events ordered newest first.
