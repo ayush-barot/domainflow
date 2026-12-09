@@ -40,3 +40,47 @@ def status(user: User = Depends(current_user)):
         raise HTTPException(502, "PayPal sandbox connectivity check failed")
     return {"provider": "paypal", "mode": "sandbox", "connected": True,
             "payments_enabled": False}
+
+
+def verify_sandbox_plan(plan_id, cents, env=None, transport=None):
+    import re
+    from decimal import Decimal
+    if not re.fullmatch(r"P-[A-Z0-9]+", plan_id):
+        raise ValueError("Invalid PayPal plan ID")
+    token = sandbox_token(env, transport)
+    with httpx.Client(base_url=BASE, timeout=10, follow_redirects=False,
+                      trust_env=False, transport=transport) as client:
+        response = client.get("/v1/billing/plans/" + plan_id,
+                              headers={"Authorization": "Bearer " + token})
+        response.raise_for_status()
+        plan = response.json()
+    cycles = plan.get("billing_cycles", [])
+    if plan.get("id") != plan_id or plan.get("status") != "ACTIVE" or len(cycles) != 1:
+        raise ValueError("PayPal plan must be active with one billing cycle")
+    cycle = cycles[0]
+    price = cycle.get("pricing_scheme", {}).get("fixed_price", {})
+    frequency = cycle.get("frequency", {})
+    prefs = plan.get("payment_preferences", {})
+    if (cycle.get("tenure_type") != "REGULAR" or cycle.get("total_cycles") != 0
+        or frequency.get("interval_unit") != "MONTH" or frequency.get("interval_count") != 1
+        or price.get("currency_code") != "USD" or Decimal(str(price.get("value", "-1"))) != Decimal(cents) / 100
+        or Decimal(str(prefs.get("setup_fee", {}).get("value", "0"))) != 0
+        or Decimal(str(plan.get("taxes", {}).get("percentage", "0"))) != 0):
+        raise ValueError("PayPal plan pricing or billing cycle mismatch")
+    return {"id": plan_id, "amount_cents": cents, "currency": "USD", "interval": "month"}
+
+@router.get("/plans/status")
+def plan_status(user: User = Depends(current_user)):
+    if not user.is_admin:
+        raise HTTPException(403, "Administrator access required")
+    results = {}
+    for code, cents in (("pro", 499), ("business", 1499)):
+        plan_id = os.getenv("PAYPAL_" + code.upper() + "_PLAN_ID", "")
+        if not plan_id:
+            results[code] = {"configured": False}
+            continue
+        try:
+            results[code] = {"configured": True, "verified": True, **verify_sandbox_plan(plan_id, cents)}
+        except Exception:
+            results[code] = {"configured": True, "verified": False}
+    return {"mode": "sandbox", "payments_enabled": False, "plans": results}
