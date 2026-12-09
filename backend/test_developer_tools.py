@@ -44,7 +44,11 @@ def test_dns_health_ownership_and_stored_checks(client):
 
     assert client.put(f"/api/v1/domains/{did}/dns/records", json={"type": "A", "value": "8.8.8.8", "ttl": 300}, headers=owner).status_code == 200
     healthy = client.get(f"/api/v1/tools/dns-health/{did}", headers=owner).json()
-    assert healthy["checks"] == [{"type": "A", "valid": True, "status": "pending_sync"}]
+    assert len(healthy["checks"]) == 1
+    assert healthy["checks"][0]["type"] == "A"
+    assert healthy["checks"][0]["value"] == "8.8.8.8"
+    assert healthy["checks"][0]["valid"] is True
+    assert healthy["checks"][0]["status"] == "pending_sync"
     assert any("Operator synchronization" in r for r in healthy["recommendations"])
 
     # Simulate legacy/corrupted CNAME coexistence directly in DB to verify conflict diagnostics.
@@ -81,6 +85,6 @@ def test_workspace_summary_owner_scoped(client):
     assert summary["configured_domains"] == 1
     assert summary["pending_changes"] == 2
     assert summary["pending_deletions"] == 1
-    assert summary["record_types"] == {"A": 1, "AAAA": 0, "CNAME": 0, "TXT": 0}
+    assert summary["record_types"] == {"A": 1, "AAAA": 0, "CNAME": 0, "TXT": 0, "MX": 0, "CAA": 0, "SRV": 0}
     assert {r["name"] for r in summary["recent_reservations"]} == {"alice-one", "alice-two"}
     assert summary["public_dns_verified"] is False

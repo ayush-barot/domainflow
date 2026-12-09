@@ -19,3 +19,6 @@
 .billing-card ul{margin:0;padding-left:18px;color:#A1A1AA}
 .billing-card button{margin-top:auto}
 html[data-theme=light] .billing-card ul{color:#52525B}
+.modal-backdrop{position:fixed;inset:0;background:rgba(9,9,11,.76);display:grid;place-items:center;padding:20px;z-index:100}
+.modal-card{width:min(100%,460px);background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.modal-card h3{margin:0}

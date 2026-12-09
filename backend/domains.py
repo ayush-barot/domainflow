@@ -57,6 +57,19 @@ def claim(body: DomainRequest, user: User = Depends(current_user), db: Session =
 def list_domains(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [serialize(d) for d in db.scalars(select(Domain).where(Domain.owner_id == user.id).order_by(Domain.id))]
 
+
+@router.get("/{domain_id}")
+def get_domain(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    domain = db.scalar(select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id))
+    if not domain:
+        raise HTTPException(404, "Domain not found")
+    rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain.id)))
+    data = serialize(domain)
+    data["record_count"] = sum(1 for r in rows if not r.deleted)
+    data["pending_changes"] = sum(1 for r in rows if r.dirty)
+    data["sync_errors"] = sum(1 for r in rows if r.sync_error)
+    return data
+
 @router.delete("/{domain_id}", status_code=204)
 def release(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     domain = db.scalar(select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id).with_for_update())

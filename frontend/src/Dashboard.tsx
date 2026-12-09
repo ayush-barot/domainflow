@@ -5,10 +5,10 @@ import DnsHealth from './DnsHealth';
 import WorkspaceAnalytics from './WorkspaceAnalytics';
 import Billing from './Billing';
 import AccountSettings, { type Account } from './AccountSettings';
+import ConfirmDialog from './ConfirmDialog';
 import { ReportAbuse } from './Abuse';
 
 type Domain = { id: number; name: string; status: string; dns_active: boolean; created_at?: string | null };
-type Preview = { rrset: { name: string; type: string; ttl: number; records: { content: string }[] }; applied: boolean };
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
 function initialMode(): AuthMode {
@@ -75,14 +75,14 @@ export default function Dashboard() {
 
   const [domainSearch, setDomainSearch] = useState('');
   const [sort, setSort] = useState('newest');
+  const [domainPage, setDomainPage] = useState(0);
+  const pageSize = 5;
   const filtered = domains
     .filter((d) => d.name.includes(domainSearch.trim().toLowerCase()))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.id - a.id));
+  const pagedDomains = filtered.slice(domainPage * pageSize, (domainPage + 1) * pageSize);
   const [selected, setSelected] = useState<number | null>(null);
-  const [kind, setKind] = useState('CNAME');
-  const [value, setValue] = useState('');
-  const [ttl, setTtl] = useState(300);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [releaseTarget, setReleaseTarget] = useState<Domain | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -156,7 +156,7 @@ export default function Dashboard() {
     setAccount(null);
     setDomains([]);
     setSelected(null);
-    setPreview(null);
+    setReleaseTarget(null);
     setPassword('');
     setMessage('');
   }
@@ -239,25 +239,17 @@ export default function Dashboard() {
     });
   }
 
-  async function release(domain: Domain) {
-    if (!window.confirm('Release ' + domain.name + ' from your account?')) return;
+  async function confirmRelease() {
+    if (!releaseTarget) return;
+    const target = releaseTarget;
     await action(async () => {
-      await api('/domains/' + domain.id, token, 'DELETE');
-      setDomains((old) => old.filter((d) => d.id !== domain.id));
-      if (selected === domain.id) {
+      await api('/domains/' + target.id, token, 'DELETE');
+      setDomains((old) => old.filter((d) => d.id !== target.id));
+      if (selected === target.id) {
         setSelected(null);
-        setPreview(null);
       }
+      setReleaseTarget(null);
       setMessage('Reservation released.');
-    });
-  }
-
-  async function dns(e: FormEvent) {
-    e.preventDefault();
-    if (selected === null) return;
-    setPreview(null);
-    await action(async () => {
-      setPreview(await api<Preview>('/domains/' + selected + '/dns/preview', token, 'POST', { type: kind, value, ttl }));
     });
   }
 
@@ -428,13 +420,22 @@ export default function Dashboard() {
                   Search domains
                   <input
                     value={domainSearch}
-                    onChange={(e) => setDomainSearch(e.target.value)}
+                    onChange={(e) => {
+                      setDomainSearch(e.target.value);
+                      setDomainPage(0);
+                    }}
                     placeholder="Search reserved names"
                   />
                 </label>
                 <label>
                   Sort by
-                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <select
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value);
+                      setDomainPage(0);
+                    }}
+                  >
                     <option value="newest">Newest first</option>
                     <option value="name">Name A–Z</option>
                   </select>
@@ -451,12 +452,12 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.length === 0 ? (
+                    {pagedDomains.length === 0 ? (
                       <tr>
                         <td colSpan={4}>{domains.length ? 'No matching reservations.' : 'No reservations yet.'}</td>
                       </tr>
                     ) : (
-                      filtered.map((d) => (
+                      pagedDomains.map((d) => (
                         <tr className="domainrow" key={d.id}>
                           <td>
                             <strong>{d.name}</strong>
@@ -469,13 +470,11 @@ export default function Dashboard() {
                                 disabled={busy}
                                 onClick={() => {
                                   setSelected(d.id);
-                                  setPreview(null);
-                                  setValue('');
                                 }}
                               >
                                 Manage DNS
                               </button>
-                              <button className="danger" disabled={busy} onClick={() => void release(d)}>
+                              <button className="danger" disabled={busy} onClick={() => setReleaseTarget(d)}>
                                 Release
                               </button>
                             </div>
@@ -486,59 +485,24 @@ export default function Dashboard() {
                   </tbody>
                 </table>
               </div>
+              {filtered.length > pageSize && (
+                <div className="domainactions">
+                  <button type="button" disabled={domainPage === 0} onClick={() => setDomainPage((p) => p - 1)}>
+                    Previous
+                  </button>
+                  <span>
+                    Page {domainPage + 1} of {Math.ceil(filtered.length / pageSize)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={(domainPage + 1) * pageSize >= filtered.length}
+                    onClick={() => setDomainPage((p) => p + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
-            {selected !== null && (
-              <form className="accountpanel" onSubmit={dns}>
-                <h3>DNS preview — {domains.find((d) => d.id === selected)?.name}</h3>
-                <label htmlFor="record-type">Record type</label>
-                <select
-                  id="record-type"
-                  value={kind}
-                  onChange={(e) => {
-                    setKind(e.target.value);
-                    setPreview(null);
-                  }}
-                >
-                  {['A', 'AAAA', 'CNAME', 'TXT'].map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-                <label htmlFor="record-value">Record value</label>
-                <input
-                  id="record-value"
-                  required
-                  maxLength={253}
-                  value={value}
-                  onChange={(e) => {
-                    setValue(e.target.value);
-                    setPreview(null);
-                  }}
-                />
-                <label htmlFor="record-ttl">TTL (seconds)</label>
-                <input
-                  id="record-ttl"
-                  type="number"
-                  required
-                  min={60}
-                  max={86400}
-                  value={ttl}
-                  onChange={(e) => {
-                    setTtl(Number(e.target.value));
-                    setPreview(null);
-                  }}
-                />
-                <button disabled={busy}>Validate record</button>
-                {preview && (
-                  <div role="status" className="previewresult">
-                    <strong>Preview only — not published</strong>
-                    <p>
-                      {preview.rrset.name} · {preview.rrset.type} · TTL {preview.rrset.ttl}
-                    </p>
-                    <p>{preview.rrset.records.map((r) => r.content).join(', ')}</p>
-                  </div>
-                )}
-              </form>
-            )}
             {selected !== null && (
               <>
                 <DnsRecords key={selected} token={token} domainId={selected} />
@@ -569,6 +533,16 @@ export default function Dashboard() {
         <p role="status" className="feedback">
           {message}
         </p>
+        <ConfirmDialog
+          open={releaseTarget !== null}
+          title="Release domain reservation"
+          message={releaseTarget ? `Release ${releaseTarget.name} from your account?` : ''}
+          confirmLabel="Confirm release"
+          danger
+          busy={busy}
+          onConfirm={() => void confirmRelease()}
+          onCancel={() => setReleaseTarget(null)}
+        />
       </section>
     </div>
   );

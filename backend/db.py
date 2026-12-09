@@ -53,14 +53,31 @@ class Domain(Base):
 
 class DNSRecord(Base):
     __tablename__ = "dns_records"
-    __table_args__ = (UniqueConstraint("domain_id", "kind"),)
+    __table_args__ = (UniqueConstraint("domain_id", "kind", "value", name="uq_dns_records_domain_kind_value"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(5))
+    kind: Mapped[str] = mapped_column(String(8))
     value: Mapped[str] = mapped_column(String(253))
     ttl: Mapped[int] = mapped_column(Integer)
     dirty: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sync_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class DNSRecordHistory(Base):
+    __tablename__ = "dns_record_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(8))
+    value: Mapped[str] = mapped_column(String(253))
+    ttl: Mapped[int] = mapped_column(Integer)
+    detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class AbuseReport(Base):
     __tablename__ = "abuse_reports"

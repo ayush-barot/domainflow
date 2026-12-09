@@ -127,6 +127,10 @@ Domain labels must match `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$` (case-normaliz
 - **Access:** Bearer JWT required
 - **Response (`200 OK`):** Array of owned domain objects ordered by `id`.
 
+### `GET /api/v1/domains/{domain_id}`
+- **Access:** Domain owner only
+- **Response (`200 OK`):** Domain details including `record_count`, `pending_changes`, and `sync_errors`.
+
 ### `DELETE /api/v1/domains/{domain_id}`
 - **Access:** Domain owner only
 - **Responses:**
@@ -136,7 +140,7 @@ Domain labels must match `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$` (case-normaliz
 
 ## DNS Configuration (`/api/v1/domains/{domain_id}/dns`)
 
-Currently supported record types: `A`, `AAAA`, `CNAME`, `TXT` (one value per type per domain; TTL `60..86400` seconds). `CNAME` cannot coexist with other non-deleted record types.
+Supported record types: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `CAA`, `SRV` (TTL `60..86400` seconds). Multiple values per type are supported for all non-CNAME types; `CNAME` allows a single value and cannot coexist with other non-deleted record types.
 
 ### `POST /api/v1/domains/{domain_id}/dns/preview`
 - **Access:** Domain owner only
@@ -145,21 +149,28 @@ Currently supported record types: `A`, `AAAA`, `CNAME`, `TXT` (one value per typ
 
 ### `GET /api/v1/domains/{domain_id}/dns/records`
 - **Access:** Domain owner only
-- **Response (`200 OK`):** Array of `{"type": "A", "value": "8.8.8.8", "ttl": 300, "status": "pending" | "applied_to_server", "deleted": false}`.
+- **Response (`200 OK`):** Array of `{"id": 1, "type": "A", "value": "8.8.8.8", "ttl": 300, "status": "pending" | "sync_error" | "applied_to_server", "deleted": false, "sync_error": null, "last_synced_at": null, "created_at": "...", "updated_at": "..."}`.
 
-### `PUT /api/v1/domains/{domain_id}/dns/records`
+### `POST /api/v1/domains/{domain_id}/dns/records` & `PUT /api/v1/domains/{domain_id}/dns/records`
 - **Access:** Domain owner only
-- **Request body:** `{"type": "A", "value": "8.8.8.8", "ttl": 300}`
+- `POST` creates a new record (or restores an identical deleted record), rejecting duplicate `(type, value)` with `409`.
+- `PUT` saves/updates a record (supports optional `record_id` for editing a specific record) and records a `dns_record_history` entry.
 - **Responses:**
-  - `200 OK`: Saved desired record (`status: "pending"`, `deleted: false`)
-  - `409 Conflict`: `CNAME` coexistence violation
-  - `422 Unprocessable Entity`: Invalid value (e.g. private/loopback IP for `A`/`AAAA`, self-CNAME, non-ASCII `TXT`)
+  - `201` / `200`: Saved desired record
+  - `409 Conflict`: Duplicate record or `CNAME` coexistence violation
+  - `422 Unprocessable Entity`: Invalid value (`A`/`AAAA` public unicast, self-CNAME, printable ASCII `TXT`, `MX` `<priority> <hostname>`, `CAA` `<flags> <tag> <value>`, `SRV` `<priority> <weight> <port> <target>`)
 
-### `DELETE /api/v1/domains/{domain_id}/dns/records/{kind}`
+### `PATCH /api/v1/domains/{domain_id}/dns/records/{record_id}` & `POST /api/v1/domains/{domain_id}/dns/records/{record_id}/retry`
 - **Access:** Domain owner only
-- **Responses:**
-  - `204 No Content`: Record marked `deleted=true, dirty=true` for operator reconciliation
-  - `404 Not Found`: Record or unsupported type not found
+- `PATCH` updates/restores an individual record by ID; `POST .../retry` clears `sync_error` and re-queues `dirty=true`.
+
+### `DELETE /api/v1/domains/{domain_id}/dns/records/{target}`
+- **Access:** Domain owner only
+- Accepts either a numeric `record_id` (deletes that individual record) or a record type string (marks all records of that type for deletion).
+
+### `GET /api/v1/domains/{domain_id}/dns/history?offset=0&limit=25`
+- **Access:** Domain owner only
+- Returns recent configuration and synchronization history entries for the domain.
 
 ## Developer Tools (`/api/v1/tools`)
 

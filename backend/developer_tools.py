@@ -43,13 +43,13 @@ def names(body: NamingRequest, db: Session = Depends(get_db)):
 from auth import current_user
 from db import User, DNSRecord
 from records import owned
-from dns import RecordRequest, build_rrset
+from dns import RecordRequest, SUPPORTED_TYPES, build_rrset
 import os
 
 @router.get("/dns-health/{domain_id}")
 def dns_health(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     domain = owned(db, user, domain_id)
-    rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id).order_by(DNSRecord.kind)))
+    rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id).order_by(DNSRecord.kind, DNSRecord.id)))
     live = [r for r in rows if not r.deleted]
     conflict = any(r.kind == "CNAME" for r in live) and len(live) > 1
     checks = []
@@ -59,7 +59,8 @@ def dns_health(domain_id: int, user: User = Depends(current_user), db: Session =
             build_rrset(domain.name, os.getenv("DNS_PARENT_ZONE", "domainflow.test"), RecordRequest(type=row.kind, value=row.value, ttl=row.ttl))
         except ValueError:
             valid = False
-        checks.append({"type": row.kind, "valid": valid, "status": "deletion_pending" if row.deleted else "pending_sync" if row.dirty else "accepted_by_server"})
+        status = "deletion_pending" if row.deleted else "sync_error" if row.sync_error else "pending_sync" if row.dirty else "accepted_by_server"
+        checks.append({"id": row.id, "type": row.kind, "value": row.value, "valid": valid, "status": status, "sync_error": row.sync_error})
     recommendations = []
     if not live:
         recommendations.append("Add a hosting record when you have a verified target.")
@@ -67,6 +68,8 @@ def dns_health(domain_id: int, user: User = Depends(current_user), db: Session =
         recommendations.append("Remove conflicting records before using CNAME.")
     if any(not c["valid"] for c in checks):
         recommendations.append("Review invalid stored record values and TTLs.")
+    if any(r.sync_error for r in rows):
+        recommendations.append("Review synchronization errors and retry pending records.")
     if any(r.dirty for r in rows):
         recommendations.append("Operator synchronization is required for pending changes.")
     return {"name": domain.name, "scope": "stored_configuration", "public_resolution": "not_checked", "tls": "not_checked", "connectivity": "not_checked", "conflict": conflict, "checks": checks, "recommendations": recommendations}
@@ -86,7 +89,7 @@ def workspace_summary(user: User = Depends(current_user), db: Session = Depends(
         "configured_domains": len({r.domain_id for r in records if not r.deleted}),
         "pending_changes": sum(1 for r in records if r.dirty),
         "pending_deletions": sum(1 for r in records if r.deleted),
-        "record_types": {kind: sum(1 for r in records if r.kind == kind and not r.deleted) for kind in ("A", "AAAA", "CNAME", "TXT")},
+        "record_types": {kind: sum(1 for r in records if r.kind == kind and not r.deleted) for kind in SUPPORTED_TYPES},
         "recent_reservations": [{"name": d.name, "created_at": d.created_at} for d in domains[:5]],
         "scope": "current_owned_registry",
         "public_dns_verified": False,
