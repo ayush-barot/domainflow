@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, String, ForeignKey, DateTime, Boolean, false
+from sqlalchemy import create_engine, String, ForeignKey, DateTime, Boolean, false, Integer, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 class Base(DeclarativeBase):
@@ -19,6 +19,17 @@ class Domain(Base):
     name: Mapped[str] = mapped_column(String(63), unique=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+class DNSRecord(Base):
+    __tablename__ = "dns_records"
+    __table_args__ = (UniqueConstraint("domain_id", "kind"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(5))
+    value: Mapped[str] = mapped_column(String(253))
+    ttl: Mapped[int] = mapped_column(Integer)
+    dirty: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 def get_db():
     url = os.environ.get("DATABASE_URL")
