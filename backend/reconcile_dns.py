@@ -1,5 +1,6 @@
 """Explicit operator-only reconciliation for a dedicated, pre-created DNS zone."""
 import os
+import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from db import Domain, DNSRecord, get_engine
@@ -34,7 +35,8 @@ def main():
     if os.getenv("DNS_PUBLISH_ENABLED") != "true":
         raise SystemExit("Publishing disabled")
     zone = os.environ["DNS_PARENT_ZONE"]
-    if fqdn(zone).endswith(".test."):
+    labels = zone.strip().lower().rstrip(".").split(".")
+    if len(zone) > 254 or len(labels) < 2 or labels[-1] in {"test", "example", "invalid", "localhost", "local"} or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels):
         raise SystemExit("Use a delegated operator-controlled zone")
     adapter = PowerDNSClient(os.environ["PDNS_API_URL"], os.environ["PDNS_API_KEY"], zone)
     failed = 0
