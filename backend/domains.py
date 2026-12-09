@@ -21,7 +21,7 @@ def normalize(raw):
     return name
 
 def serialize(domain):
-    return {"id": domain.id, "name": domain.name, "status": "reserved", "dns_active": False}
+    return {"id": domain.id, "name": domain.name, "status": "reserved", "dns_active": False, "created_at": domain.created_at.isoformat() if domain.created_at else None}
 
 @router.get("/availability")
 def availability(name: str, db: Session = Depends(get_db)):
