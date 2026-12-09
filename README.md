@@ -170,6 +170,31 @@ The administration console is read-only. Public registration cannot grant admini
 
 For a fresh database, `python db.py` creates the current schema. Existing PostgreSQL development databases require a schema update before using this version: `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;`. Back up first. Formal migrations are pending.
 
+## Security and abuse reporting
+
+```mermaid
+flowchart TD
+    A[Incoming API request] --> B{IP request limit}
+    B -->|Exceeded| C[429 Too Many Requests]
+    B -->|Allowed| D[Authentication and authorization]
+    D --> E[Domain quota and ownership checks]
+    D --> F[Submit abuse report]
+    F --> G[Administrator review]
+    G --> H[Reviewed or dismissed]
+    H --> I[(Moderation audit event)]
+```
+
+Initial limits: five reservations per account, ten authentication requests per minute per IP and 120 other API requests per minute per IP. The bounded in-memory limiter is per process, not distributed; deployment needs trusted proxy configuration and shared rate limits. Reports require an authenticated account. Admin reviews are recorded in an audit table; reviewing a report does not suspend a domain or change DNS. Moderation UI and full security audit logging are pending. Email verification, recovery, distributed throttling and production security testing are still required.
+
+| Method | Endpoint | Access |
+| --- | --- | --- |
+| POST | /api/v1/abuse/reports | Authenticated |
+| GET | /api/v1/admin/reports | Admin |
+| PATCH | /api/v1/admin/reports/{report_id} | Admin |
+| GET | /api/v1/admin/audit | Admin |
+
+For a fresh or known legacy PostgreSQL development database, back up first and run `python migrate.py` from backend. This adds the known missing administrator column and creates missing tables, under a transaction and advisory lock. This is not a general versioned migration framework.
+
 ## Local development
 
 Requires Python 3.11+, Node.js 22 and a PostgreSQL instance. Set DATABASE_URL and JWT_SECRET in your environment using .env.example as a reference. Never commit real secrets.
@@ -178,7 +203,7 @@ Backend, from the backend directory:
 
 ```bash
 python -m pip install -r requirements.txt
-python db.py
+python migrate.py
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -203,10 +228,12 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Frontend registration and account dashboard source
 - [x] PowerDNS adapter and DNS preview source
 - [x] Read-only admin dashboard and role checks source
-- [ ] Abuse reporting and moderation workflows
+- [x] Abuse reporting, moderation review and audit API source
+- [ ] Moderation UI and DNS suspension workflow
 - [x] DNS desired-state storage and opt-in reconciliation script source
 - [ ] Live DNS verification, scheduled reconciliation and record management UI
-- [ ] Migrations, abuse controls, rate limits and email verification
+- [x] Initial rate limits, domain quota and development schema upgrade source
+- [ ] Versioned migrations, distributed limits and email verification
 - [ ] CI and verified integration tests
 - [ ] Self-hosted deployment, parent domain and TLS
 
