@@ -27,7 +27,8 @@ export default function Dashboard(){
  const [preview,setPreview]=useState<Preview|null>(null);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
- function logout(){setMode('login');setToken('');setAccount(null);setDomains([]);setSelected(null);setPreview(null);setPassword('');setMessage('');}
+ const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState('');
+ function logout(){setMode('login');setToken('');setAccount(null);setDomains([]);setSelected(null);setPreview(null);setPassword('');setCurrentPassword('');setNewPassword('');setMessage('');}
  useEffect(()=>{if(!token)return;const timer=window.setTimeout(logout,30*60*1000);return()=>window.clearTimeout(timer);},[token]);
  async function action(fn:()=>Promise<void>){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
  async function authenticate(e:FormEvent){e.preventDefault();await action(async()=>{
@@ -36,6 +37,7 @@ export default function Dashboard(){
   const list=await api<Domain[]>('/domains',result.access_token);
   setToken(result.access_token);setAccount(user);setDomains(list);setPassword('');
  });}
+ async function changePassword(e:FormEvent){e.preventDefault();await action(async()=>{const result=await api<{access_token:string}>('/auth/change-password',token,'POST',{current_password:currentPassword,new_password:newPassword});setToken(result.access_token);setCurrentPassword('');setNewPassword('');setMessage('Password changed. Previous sessions are no longer valid.');});}
  async function claim(e:FormEvent){e.preventDefault();await action(async()=>{
   const domain=await api<Domain>('/domains',token,'POST',{name});
   setDomains(old=>[...old,domain]);setName('');setMessage('Name reserved in the local registry. DNS is not active.');
@@ -56,6 +58,7 @@ export default function Dashboard(){
  <div className="domainlist"><h3>Your reservations</h3>{domains.length===0?<p className="muted">No reservations yet.</p>:domains.map(d=><article className="domainrow" key={d.id}><div><strong>{d.name}</strong><p className="muted">Reserved · DNS inactive</p></div><div className="domainactions"><button disabled={busy} onClick={()=>{setSelected(d.id);setPreview(null);setValue('');}}>Manage DNS</button><button className="danger" disabled={busy} onClick={()=>release(d)}>Release</button></div></article>)}</div>
  {selected!==null&&<form className="accountpanel" onSubmit={dns}><h3>DNS preview — {domains.find(d=>d.id===selected)?.name}</h3><label htmlFor="record-type">Record type</label><select id="record-type" value={kind} onChange={e=>{setKind(e.target.value);setPreview(null);}}>{['A','AAAA','CNAME','TXT'].map(t=><option key={t}>{t}</option>)}</select><label htmlFor="record-value">Record value</label><input id="record-value" required maxLength={253} value={value} onChange={e=>{setValue(e.target.value);setPreview(null);}}/><label htmlFor="record-ttl">TTL (seconds)</label><input id="record-ttl" type="number" required min={60} max={86400} value={ttl} onChange={e=>{setTtl(Number(e.target.value));setPreview(null);}}/><button disabled={busy}>Validate record</button>{preview&&<div role="status" className="previewresult"><strong>Preview only — not published</strong><p>{preview.rrset.name} · {preview.rrset.type} · TTL {preview.rrset.ttl}</p><p>{preview.rrset.records.map(r=>r.content).join(', ')}</p></div>}</form>}
  {selected!==null&&<DnsRecords key={selected} token={token} domainId={selected}/>}
+ <details className="accountpanel"><summary>Account security</summary><form onSubmit={changePassword}><label htmlFor="current-password">Current password</label><input id="current-password" type="password" autoComplete="current-password" minLength={12} maxLength={128} required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><button disabled={busy}>Change password</button></form></details>
  <ReportAbuse token={token}/>
  {account.is_admin&&<Admin token={token}/>}
  </>}
