@@ -24,3 +24,6 @@ app.include_router(domains_router)
 
 from dns import router as dns_router
 app.include_router(dns_router)
+
+from admin import router as admin_router
+app.include_router(admin_router)
