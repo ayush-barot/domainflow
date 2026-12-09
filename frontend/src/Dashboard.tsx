@@ -1,0 +1,56 @@
+import {useState, useEffect, type FormEvent} from 'react';
+
+type Domain = {id:number;name:string;status:string;dns_active:boolean};
+type Account = {id:number;email:string};
+type Preview = {rrset:{name:string;type:string;ttl:number;records:{content:string}[]};applied:boolean};
+async function api<T>(path:string, token?:string, method='GET', body?:unknown):Promise<T>{
+ const response=await fetch('/api/v1'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+ if(!response.ok){const payload=await response.json().catch(()=>null);throw new Error(response.status===401?'Invalid credentials or session expired. Sign in again.':typeof payload?.detail==='string'?payload.detail:'Request failed ('+response.status+').');}
+ return response.status===204?undefined as T:await response.json() as T;
+}
+export default function Dashboard(){
+ const [token,setToken]=useState('');
+ const [account,setAccount]=useState<Account|null>(null);
+ const [domains,setDomains]=useState<Domain[]>([]);
+ const [mode,setMode]=useState<'login'|'register'>('login');
+ const [email,setEmail]=useState('');
+ const [password,setPassword]=useState('');
+ const [name,setName]=useState('');
+ const [selected,setSelected]=useState<number|null>(null);
+ const [kind,setKind]=useState('CNAME');
+ const [value,setValue]=useState('');
+ const [ttl,setTtl]=useState(300);
+ const [preview,setPreview]=useState<Preview|null>(null);
+ const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false);
+ function logout(){setToken('');setAccount(null);setDomains([]);setSelected(null);setPreview(null);setPassword('');setMessage('');}
+ useEffect(()=>{if(!token)return;const timer=window.setTimeout(logout,30*60*1000);return()=>window.clearTimeout(timer);},[token]);
+ async function action(fn:()=>Promise<void>){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
+ async function authenticate(e:FormEvent){e.preventDefault();await action(async()=>{
+  const result=await api<{access_token:string}>('/auth/'+mode,undefined,'POST',{email,password});
+  const user=await api<Account>('/auth/me',result.access_token);
+  const list=await api<Domain[]>('/domains',result.access_token);
+  setToken(result.access_token);setAccount(user);setDomains(list);setPassword('');
+ });}
+ async function claim(e:FormEvent){e.preventDefault();await action(async()=>{
+  const domain=await api<Domain>('/domains',token,'POST',{name});
+  setDomains(old=>[...old,domain]);setName('');setMessage('Name reserved in the local registry. DNS is not active.');
+ });}
+ async function release(domain:Domain){if(!window.confirm('Release '+domain.name+' from your account?'))return;await action(async()=>{
+  await api('/domains/'+domain.id,token,'DELETE');setDomains(old=>old.filter(d=>d.id!==domain.id));if(selected===domain.id){setSelected(null);setPreview(null);}setMessage('Reservation released.');
+ });}
+ async function dns(e:FormEvent){e.preventDefault();if(selected===null)return;setPreview(null);await action(async()=>{
+  setPreview(await api<Preview>('/domains/'+selected+'/dns/preview',token,'POST',{type:kind,value,ttl}));
+ });}
+ return <section className="workspace" id="workspace"><div className="sectiontag">YOUR WORKSPACE</div><h2>{account?'Manage your domains':'Start your account'}</h2>
+ <p className="muted">Development preview. Reservations are local; DNS changes are not published.</p>
+ {!account?<div className="accountpanel"><div className="tabs"><button type="button" disabled={busy} aria-pressed={mode==='login'} onClick={()=>{setMode('login');setMessage('');}}>Sign in</button><button type="button" disabled={busy} aria-pressed={mode==='register'} onClick={()=>{setMode('register');setMessage('');}}>Create account</button></div>
+ <form onSubmit={authenticate}><label htmlFor="account-email">Email</label><input id="account-email" type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/><label htmlFor="account-password">Password (12–128 characters)</label><input id="account-password" type="password" required minLength={12} maxLength={128} autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy}>{busy?'Working…':mode==='login'?'Sign in':'Create account'}</button></form></div>:<>
+ <div className="accountbar"><div><strong>{account.email}</strong><p className="muted">Signed in · session stored in memory</p></div><button disabled={busy} onClick={logout}>Sign out</button></div>
+ <div className="metrics"><article><span className="muted">Reserved domains</span><h3>{domains.length}</h3></article><article><span className="muted">Live DNS</span><h3>0</h3></article></div>
+ <form className="accountpanel" onSubmit={claim}><label htmlFor="claim-name">Reserve a name</label><input id="claim-name" required maxLength={63} value={name} onChange={e=>setName(e.target.value)} placeholder="my-portfolio"/><button disabled={busy}>Reserve name</button></form>
+ <div className="domainlist"><h3>Your reservations</h3>{domains.length===0?<p className="muted">No reservations yet.</p>:domains.map(d=><article className="domainrow" key={d.id}><div><strong>{d.name}</strong><p className="muted">Reserved · DNS inactive</p></div><div className="domainactions"><button disabled={busy} onClick={()=>{setSelected(d.id);setPreview(null);setValue('');}}>DNS preview</button><button className="danger" disabled={busy} onClick={()=>release(d)}>Release</button></div></article>)}</div>
+ {selected!==null&&<form className="accountpanel" onSubmit={dns}><h3>DNS preview — {domains.find(d=>d.id===selected)?.name}</h3><label htmlFor="record-type">Record type</label><select id="record-type" value={kind} onChange={e=>{setKind(e.target.value);setPreview(null);}}>{['A','AAAA','CNAME','TXT'].map(t=><option key={t}>{t}</option>)}</select><label htmlFor="record-value">Record value</label><input id="record-value" required maxLength={253} value={value} onChange={e=>{setValue(e.target.value);setPreview(null);}}/><label htmlFor="record-ttl">TTL (seconds)</label><input id="record-ttl" type="number" required min={60} max={86400} value={ttl} onChange={e=>{setTtl(Number(e.target.value));setPreview(null);}}/><button disabled={busy}>Validate record</button>{preview&&<div role="status" className="previewresult"><strong>Preview only — not published</strong><p>{preview.rrset.name} · {preview.rrset.type} · TTL {preview.rrset.ttl}</p><p>{preview.rrset.records.map(r=>r.content).join(', ')}</p></div>}</form>}
+ </>}
+ <p role="status" className="feedback">{message}</p></section>;
+}
