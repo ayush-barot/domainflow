@@ -86,3 +86,15 @@ def test_multi_value_rrset_and_drift_detection():
         assert detect_drift(remaining, [{"name": "portfolio.domainflow.test.", "type": "A", "records": [{"content": "1.1.1.1"}]}], "portfolio", "domainflow.test") == []
         assert detect_drift(remaining, [], "portfolio", "domainflow.test") == [{"type": "A", "issue": "missing_remote_rrset"}]
     engine.dispose()
+
+
+@pytest.mark.parametrize("kind,value,remote,ttl,expected", [
+    ("A", "8.8.8.8", "1.1.1.1", 300, "record_content_mismatch"),
+    ("A", "8.8.8.8", "8.8.8.8", 600, "ttl_mismatch"),
+    ("CNAME", "example.org", "example.org.", 300, None),
+    ("TXT", "verification-token", '"verification-token"', 300, None),
+])
+def test_drift_content_and_ttl(kind, value, remote, ttl, expected):
+    row = DNSRecord(domain_id=1, kind=kind, value=value, ttl=300, deleted=False)
+    result = detect_drift([row], [{"name": "portfolio.domainflow.test.", "type": kind, "ttl": ttl, "records": [{"content": remote}]}], "portfolio", "domainflow.test")
+    assert result == ([{"type": kind, "issue": expected}] if expected else [])

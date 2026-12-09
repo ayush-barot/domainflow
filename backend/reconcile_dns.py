@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import DNSRecord, DNSRecordHistory, Domain, get_engine
-from dns import PowerDNSClient, build_rrset_group, fqdn
+from dns import PowerDNSClient, build_rrset_group, format_record_content, fqdn
 
 
 def reconcile_one(db: Session, adapter, domain_id: int):
@@ -79,13 +79,19 @@ def detect_drift(records: list[DNSRecord], remote_rrsets: list[dict], domain_nam
     """Compare active local desired state against authoritative zone RRsets without mutating remote DNS."""
     owner = fqdn(domain_name + "." + zone)
     desired: dict[str, set[str]] = defaultdict(set)
+    desired_ttl: dict[str, int] = {}
     for r in records:
         if not r.deleted:
-            desired[r.kind].add(r.value.strip())
+            _, content = format_record_content(domain_name, zone, r.kind, r.value)
+            desired[r.kind].add(content)
+            desired_ttl[r.kind] = min(desired_ttl.get(r.kind, r.ttl), r.ttl)
     remote_map: dict[str, set[str]] = defaultdict(set)
+    remote_ttl: dict[str, int] = {}
     for rr in remote_rrsets:
-        if rr.get("name") == owner:
+        if str(rr.get("name", "")).lower() == owner:
             rtype = str(rr.get("type", ""))
+            if isinstance(rr.get("ttl"), int):
+                remote_ttl[rtype] = rr["ttl"]
             for item in rr.get("records", []):
                 if not item.get("disabled"):
                     remote_map[rtype].add(str(item.get("content", "")).strip())
@@ -97,6 +103,10 @@ def detect_drift(records: list[DNSRecord], remote_rrsets: list[dict], domain_nam
             drifts.append({"type": kind, "issue": "missing_remote_rrset"})
         elif len(desired[kind]) != len(remote_map[kind]):
             drifts.append({"type": kind, "issue": "record_count_mismatch"})
+        elif desired[kind] != remote_map[kind]:
+            drifts.append({"type": kind, "issue": "record_content_mismatch"})
+        elif kind in remote_ttl and desired_ttl[kind] != remote_ttl[kind]:
+            drifts.append({"type": kind, "issue": "ttl_mismatch"})
     return drifts
 
 
