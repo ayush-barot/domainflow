@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, String, ForeignKey, DateTime, Boolean, false, Integer, UniqueConstraint
+from sqlalchemy import create_engine, String, ForeignKey, DateTime, Boolean, false, Integer, UniqueConstraint, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 class Base(DeclarativeBase):
@@ -33,6 +33,7 @@ class DNSRecord(Base):
 
 class AbuseReport(Base):
     __tablename__ = "abuse_reports"
+    __table_args__ = (Index("ix_abuse_reports_reporter_status_name", "reporter_id", "status", "name"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(63), index=True)
     reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
