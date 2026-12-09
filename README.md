@@ -1,14 +1,16 @@
-# DomainFlow
+# Nexora (upgrade preview)
 
-**Your name. Your space online.**
+**Build beyond boundaries.**
 
 A full-stack domain reservation and DNS management platform with secure accounts, an administrator console and optional self-hosting.
 
 [Live demo](https://domainflow-ruddy.vercel.app) · [Admin console](https://domainflow-ruddy.vercel.app/admin) · [CI results](https://github.com/ayush-barot/domainflow/actions) · [Technical guide](docs/TECHNICAL_GUIDE.md)
 
+> **Brand note:** Nexora is a working development name; commercial clearance is pending. Existing live links still refer to DomainFlow until the upgrade is verified.
+
 > **Project status:** Hosted development preview. Internal reservations and DNS configuration management are available. Public subdomain issuance and payments are not enabled.
 
-![DomainFlow landing page](docs/screenshots/landing.png)
+[Previous DomainFlow landing screenshot](docs/screenshots/landing.png) — pre-redesign reference.
 
 ## Key features
 
