@@ -279,7 +279,31 @@ Latest [CI run #9](https://github.com/ayush-barot/domainflow/actions/runs/483213
 
 ## Screenshots
 
-The [browser workflow](https://github.com/ayush-barot/domainflow/actions/workflows/browser.yml) captures actual Chromium screenshots from the Docker-hosted application using synthetic test accounts. Open a successful run and download its `website-screenshots` artifact to view the landing page, user workspace, DNS manager, admin console and mobile layout. Images will be embedded here only after the PNG files are verified and committed.
+<!-- screenshot-gallery-start -->
+
+### Landing page
+
+![Landing page](docs/screenshots/landing.png)
+
+### User workspace
+
+![User workspace](docs/screenshots/workspace.png)
+
+### DNS manager
+
+![DNS manager](docs/screenshots/dns-manager.png)
+
+### Admin console
+
+![Admin console](docs/screenshots/admin.png)
+
+### Mobile layout
+
+![Mobile layout](docs/screenshots/mobile.png)
+
+<!-- screenshot-gallery-end -->
+
+The [browser workflow](https://github.com/ayush-barot/domainflow/actions/workflows/browser.yml) captures actual Chromium screenshots from the Docker-hosted application using synthetic test accounts. Open a successful run and download its `website-screenshots` artifact to view the landing page, user workspace, DNS manager, admin console and mobile layout. Images below were captured in the successful browser run #3 using synthetic accounts.
 
 ```mermaid
 flowchart TD
