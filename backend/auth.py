@@ -68,4 +68,4 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
 
 @router.get("/me")
 def me(user: User = Depends(current_user)):
-    return {"id": user.id, "email": user.email}
+    return {"id": user.id, "email": user.email, "is_admin": user.is_admin}
