@@ -97,7 +97,23 @@ erDiagram
 | DELETE | /api/v1/domains/{domain_id} | Owner only |
 | POST | /api/v1/domains/{domain_id}/dns/preview | Owner only |
 
-Availability refers only to the local registry, not external DNS. The landing page currently connects to name validation only.
+Availability refers only to the local registry, not external DNS. The landing page checks local registry availability and links to the account workspace.
+
+## User workspace
+
+```mermaid
+flowchart TD
+    A[Landing page] --> B[Check registry availability]
+    A --> C[Sign in or create account]
+    C --> D[Account workspace]
+    D --> E[Reserve or release domain]
+    D --> F[Select owned domain]
+    F --> G[Enter DNS record and TTL]
+    G --> H[Validate and preview RRset]
+    H --> I[Not published]
+```
+
+The responsive workspace uses an in-memory access token, shows account details and reservations, and offers DNS previews. Refreshing the page signs the user out. Public DNS publishing is not available. Browser and integration tests remain pending.
 
 ## Local development
 
@@ -129,7 +145,7 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Project foundation and landing page source
 - [x] Authentication and database model source
 - [x] Ownership-aware domain reservation API source
-- [ ] Frontend registration and account dashboard
+- [x] Frontend registration and account dashboard source
 - [x] PowerDNS adapter and DNS preview source
 - [ ] Live DNS provisioning, record persistence and reconciliation
 - [ ] Migrations, abuse controls, rate limits and email verification
