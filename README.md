@@ -245,7 +245,7 @@ flowchart TD
     H --> I[Moderation audit log]
 ```
 
-Both interfaces use authenticated backend APIs. DNS publishing and domain suspension are not activated by these controls. Runtime and browser verification are pending.
+Both interfaces use authenticated backend APIs. DNS publishing and domain suspension are not activated by these controls. The main browser workflow passed in run #3.
 
 ## Continuous integration
 
@@ -273,7 +273,9 @@ flowchart TD
 | HTTP health and landing page smoke checks | Passed |
 | PostgreSQL registration and domain reservation smoke test | Passed |
 
-The backend log reports a Starlette TestClient deprecation warning; the runner also reports older action runtime deprecations. These did not fail the checks. Browser end-to-end tests, real PowerDNS integration, production security and public deployment remain unverified.
+The backend log reports a Starlette TestClient deprecation warning; the runner also reports older action runtime deprecations. These did not fail the checks. Real PowerDNS integration, production security and public deployment remain unverified.
+
+Latest [CI run #9](https://github.com/ayush-barot/domainflow/actions/runs/48321355287): **23 backend tests passed**, one warning, in 1.77 seconds; frontend and Compose jobs passed. [Browser run #3](https://github.com/ayush-barot/domainflow/actions/runs/48321129800) passed on the earlier logout-fix commit. The screenshot artifact is available from that run.
 
 ## Screenshots
 
@@ -289,7 +291,7 @@ flowchart TD
     F --> G[Upload screenshot artifact]
 ```
 
-Browser workflow results are not yet verified. DNS publication remains disabled.
+Browser run #3 passed; the screenshot artifact is available. DNS publication remains disabled.
 
 ## Roadmap
 
@@ -309,7 +311,8 @@ Browser workflow results are not yet verified. DNS publication remains disabled.
 - [ ] Versioned migrations, distributed limits and email verification
 - [x] CI workflow and additional regression test source
 - [x] Verify initial CI results (21 backend tests and build/smoke checks passed)
-- [ ] Browser end-to-end tests and dependency warning review
+- [x] Browser end-to-end workflow verified (run #3)
+- [ ] Dependency warning review
 - [x] Docker Compose, Nginx and TLS configuration templates
 - [ ] Verify container builds, configure PowerDNS server, parent domain and public TLS deployment
 
