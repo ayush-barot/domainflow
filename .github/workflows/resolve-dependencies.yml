@@ -1,0 +1,56 @@
+name: Nexora Resolve Dependencies
+on:
+  push:
+    paths:
+      - '.github/workflows/resolve-dependencies.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve frontend lockfile
+        working-directory: frontend
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high
+      - name: Resolve Python requirements separately
+        run: |
+          python -m venv /tmp/nexora-runtime
+          /tmp/nexora-runtime/bin/pip install -r requirements.txt
+          /tmp/nexora-runtime/bin/pip freeze > runtime-lock.txt
+          python -m venv /tmp/nexora-backend
+          /tmp/nexora-backend/bin/pip install -r backend/requirements.txt
+          /tmp/nexora-backend/bin/pip freeze > backend-lock.txt
+      - name: Publish lock candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-candidates
+          path: |
+            frontend/package-lock.json
+            runtime-lock.txt
+            backend-lock.txt
+          retention-days: 7
+      - name: Emit portable lock candidates
+        run: |
+          python - <<'PY'
+          import base64, hashlib
+          from pathlib import Path
+          for name in ("frontend/package-lock.json", "runtime-lock.txt", "backend-lock.txt"):
+              data = Path(name).read_bytes()
+              print("LOCK_BEGIN", name, hashlib.sha256(data).hexdigest())
+              encoded = base64.b64encode(data).decode()
+              for i in range(0, len(encoded), 1800):
+                  print("LOCK_CHUNK", encoded[i:i+1800])
+              print("LOCK_END", name)
+          PY
