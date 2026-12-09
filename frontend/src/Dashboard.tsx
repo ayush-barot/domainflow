@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 
 import WorkspaceNav, { NavIcon } from './WorkspaceNav';
 import DnsRecords from './DnsRecords';
@@ -64,6 +64,9 @@ export default function Dashboard() {
   const [view,setView]=useState(currentView);
   const [palette,setPalette]=useState(false);
   const [query,setQuery]=useState('');
+  const paletteRef=useRef<HTMLDialogElement>(null);
+  const paletteTrigger=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(palette&&paletteRef.current&&!paletteRef.current.open)paletteRef.current.showModal();},[palette]);
   useEffect(()=>{const change=()=>setView(currentView());window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
   useEffect(()=>{const shortcut=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(v=>!v);setQuery('')}if(e.key==='Escape')setPalette(false)};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut)},[]);
   function openView(id:string){setView(id);window.location.hash=id;setPalette(false);setQuery('');}
@@ -104,7 +107,7 @@ export default function Dashboard() {
     window.history.replaceState(
       null,
       '',
-      path + (path !== '/dashboard' && name ? '?' + new URLSearchParams({ name }) : ''),
+      path + (path !== '/dashboard' && name ? '?' + new URLSearchParams({ name }) : '') + (path === '/dashboard' && currentView() !== 'workspace' ? '#'+currentView() : ''),
     );
   }
 
@@ -285,7 +288,7 @@ export default function Dashboard() {
         </aside>
       )}
       <section className="workspace" id="workspace">
-        <div className="workspace-toolbar"><div className="sectiontag">YOUR WORKSPACE {account&&<span> / {workspaceEntries.find(item=>item.id===view)?.label}</span>}</div>{account&&<button type="button" className="themebutton command-trigger" onClick={()=>{setQuery('');setPalette(true)}}>Search workspace <kbd>Ctrl K</kbd></button>}</div>
+        <div className="workspace-toolbar"><div className="sectiontag">YOUR WORKSPACE {account&&<span> / {workspaceEntries.find(item=>item.id===view)?.label}</span>}</div>{account&&<button type="button" className="themebutton command-trigger" ref={paletteTrigger} onClick={()=>{setQuery('');setPalette(true)}}>Search workspace <kbd>Ctrl K</kbd></button>}</div>
         <h2>{account ? (view==='workspace'?'Manage your domains':workspaceEntries.find(item=>item.id===view)?.label) : 'Start your account'}</h2>
         <p className="muted">Development preview. Reservations are local; DNS changes are not published.</p>
         {!account ? (
@@ -556,7 +559,7 @@ export default function Dashboard() {
         <p role="status" className="feedback">
           {message}
         </p>
-        {account&&palette&&<dialog open className="command-palette" aria-label="Search workspace" onKeyDown={e=>{if(e.key==='Enter'){const first=workspaceEntries.find(item=>item.label.toLowerCase().includes(query.toLowerCase()));if(first){e.preventDefault();openView(first.id)}}}}><div className="command-header"><strong>Jump to a section</strong><button type="button" className="themebutton" onClick={()=>setPalette(false)}>Close</button></div><input autoFocus aria-label="Find workspace section" placeholder="Search sections…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="command-results">{workspaceEntries.filter(item=>item.label.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>openView(item.id)}><NavIcon name={item.icon}/>{item.label}<span>↵</span></button>)}{!workspaceEntries.some(item=>item.label.toLowerCase().includes(query.toLowerCase()))&&<p>No matching sections.</p>}</div></dialog>}
+        {account&&palette&&<dialog ref={paletteRef} className="command-palette" aria-label="Search workspace" onCancel={e=>{e.preventDefault();setPalette(false);paletteTrigger.current?.focus()}} onKeyDown={e=>{if(e.key==='Enter'){const first=workspaceEntries.find(item=>item.label.toLowerCase().includes(query.toLowerCase()));if(first){e.preventDefault();openView(first.id)}}}}><div className="command-header"><strong>Jump to a section</strong><button type="button" className="themebutton" onClick={()=>{setPalette(false);paletteTrigger.current?.focus()}}>Close</button></div><input autoFocus aria-label="Find workspace section" placeholder="Search sections…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="command-results">{workspaceEntries.filter(item=>item.label.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>openView(item.id)}><NavIcon name={item.icon}/>{item.label}<span>↵</span></button>)}{!workspaceEntries.some(item=>item.label.toLowerCase().includes(query.toLowerCase()))&&<p>No matching sections.</p>}</div></dialog>}
         <ConfirmDialog
           open={releaseTarget !== null}
           title="Release domain reservation"

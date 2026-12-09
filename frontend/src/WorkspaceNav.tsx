@@ -16,7 +16,7 @@ const icons: Record<string, string> = {
 };
 export function NavIcon({name}:{name:string}){return <svg className="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]||icons.overview}/></svg>}
 export default function WorkspaceNav({entries}:{entries:NavEntry[]}){
- const [active,setActive]=useState(()=>window.location.hash.slice(1)||entries[0].id);
+ const [active,setActive]=useState(()=>entries.some(item=>item.id===window.location.hash.slice(1))?window.location.hash.slice(1):entries[0].id);
  useEffect(()=>{const update=()=>setActive(window.location.hash.slice(1)||entries[0].id);window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[entries]);
  return <nav className="workspace-nav" aria-label="Workspace sections">{entries.map(item=><a key={item.id} href={'#'+item.id} aria-current={active===item.id?'location':undefined} onClick={()=>setActive(item.id)}><NavIcon name={item.icon}/><span>{item.label}</span>{active===item.id&&<span className="nav-active-dot" aria-hidden="true"/>}</a>)}</nav>
 }
