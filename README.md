@@ -325,6 +325,10 @@ See [free infrastructure and operator handoff](deploy/FREE_INFRASTRUCTURE.md) fo
 
 [Open DomainFlow](https://domainflow-ruddy.vercel.app). The Vercel production deployment at commit `3f67dee` was verified via live health and availability endpoints; the existing `aayush` reservation was returned as unavailable. Registration, reservation, DNS creation, replacement and deletion requests were manually exercised in the hosted preview and verified in Neon PostgreSQL. Public DNS remains disabled; the portal is not a live free domain registrar. Self-hosted Docker remains supported. The hosted preview and production currently share the DomainFlow database.
 
+## Account security
+
+Authenticated users can change their password by supplying their current password. New access tokens contain a keyed password-hash stamp, so password changes invalidate older tokens without a schema migration. Deploying this change also invalidates legacy tokens; sign in again. Password change attempts share the authentication rate limit, which is per process and not a distributed production control. Email verification and forgot-password delivery require a configured mail provider and remain pending. Regression test added; consult CI for verified results.
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
