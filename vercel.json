@@ -15,6 +15,18 @@
     {
       "source": "/admin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
     }
   ],
   "functions": {
@@ -22,5 +34,16 @@
       "includeFiles": "backend/**",
       "excludeFiles": "{docs/**,tests/**,frontend/**,backend/test_*.py}"
     }
-  }
+  },
+  "headers": [
+    {
+      "source": "/(login|register|dashboard|admin)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ]
 }
