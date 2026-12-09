@@ -8,6 +8,8 @@ from main import app
 
 @pytest.fixture
 def client(monkeypatch):
+    from security import RateLimiter
+    monkeypatch.setattr('security.limiter', RateLimiter())
     monkeypatch.setenv("JWT_SECRET", "test-only-secret-not-for-production-123456")
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
