@@ -23,4 +23,4 @@ html[data-theme=light] .billing-card ul{color:#52525B}
 .modal-card{width:min(100%,460px);background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px}
 .modal-card h3{margin:0}
 .checklabel{display:flex;align-items:center;gap:8px;cursor:pointer}
-.checklabel input{width:auto;margin:0;flex:0}
+.checklabel input[type=checkbox]{width:16px;height:16px;margin:0;flex:0 0 auto;accent-color:#8B5CF6;border:1px solid #52525B;background:var(--surface)}

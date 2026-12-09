@@ -88,7 +88,7 @@ For a fresh or known legacy PostgreSQL development database, back up first and r
 
 ## Self-hosted infrastructure
 
-Docker Compose builds the frontend and backend, initializes the development schema, and runs PostgreSQL with a persistent volume. The web port is bound to loopback; database and API ports are private. DNS publishing remains disabled. See [deployment instructions](deploy/DEPLOYMENT.md), [Nginx TLS template](deploy/nginx/domainflow.conf.example) and [PowerDNS infrastructure guide](deploy/POWERDNS.md). PowerDNS installation, certificate issuance and public deployment are not part of the default stack. Container builds passed in CI run #2.
+Docker Compose builds the frontend and backend, initializes the development schema, and runs PostgreSQL with a persistent volume. The web port is bound to loopback; database and API ports are private. DNS publishing remains disabled. See [deployment instructions](../deploy/DEPLOYMENT.md), [Nginx TLS template](../deploy/nginx/domainflow.conf.example) and [PowerDNS infrastructure guide](../deploy/POWERDNS.md). PowerDNS installation, certificate issuance and public deployment are not part of the default stack. Container builds passed in CI run #2.
 
 ## Local development
 
@@ -109,7 +109,7 @@ npm install
 npm run dev
 ```
 
-Tests, from backend: `pytest`. Frontend build, from frontend: `npm run build`. Backend tests and the frontend build passed in CI run #2. See [authentication setup](backend/AUTH.md).
+Tests, from backend: `pytest`. Frontend build, from frontend: `npm run build`. Backend tests and the frontend build passed in CI run #2. See [authentication setup](../backend/AUTH.md).
 
 ## DNS management and moderation interfaces
 
@@ -141,23 +141,23 @@ Latest [CI run #9](https://github.com/ayush-barot/domainflow/actions/runs/483213
 
 ### Landing page
 
-![Landing page](docs/screenshots/landing.png)
+![Landing page](screenshots/landing.png)
 
 ### User workspace
 
-![User workspace](docs/screenshots/workspace.png)
+![User workspace](screenshots/workspace.png)
 
 ### DNS manager
 
-![DNS manager](docs/screenshots/dns-manager.png)
+![DNS manager](screenshots/dns-manager.png)
 
 ### Admin console
 
-![Admin console](docs/screenshots/admin.png)
+![Admin console](screenshots/admin.png)
 
 ### Mobile layout
 
-![Mobile layout](docs/screenshots/mobile.png)
+![Mobile layout](screenshots/mobile.png)
 
 <!-- screenshot-gallery-end -->
 
@@ -167,7 +167,7 @@ Browser run #3 passed; the screenshot artifact is available. DNS publication rem
 
 ## Free infrastructure candidates
 
-See [free infrastructure and operator handoff](deploy/FREE_INFRASTRUCTURE.md) for evaluated server and parent-zone options. Zero-cost operation is a goal, not a guarantee. No external infrastructure has been provisioned.
+See [free infrastructure and operator handoff](../deploy/FREE_INFRASTRUCTURE.md) for evaluated server and parent-zone options. Zero-cost operation is a goal, not a guarantee. No external infrastructure has been provisioned.
 
 ## Hosted application
 
@@ -191,7 +191,7 @@ Open `/admin` and sign in with an administrator account. The console supports em
 
 ## Production readiness
 
-See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
+See the [production release gates](../deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](../deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
 
 ## Roadmap
 

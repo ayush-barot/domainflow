@@ -1,33 +1,26 @@
 # Nexora release acceptance
 
-Do not merge the upgrade into main or promote a production deployment until the applicable gates pass. A green build alone is insufficient.
+Do not merge `nexora-upgrade` into `main` or promote a production deployment until every applicable gate passes and the owner approves promotion.
 
-| Gate | Required evidence |
-| --- | --- |
-| Source | Reviewed branch diff, no credentials or private data in tracked files |
-| Build | TypeScript and Vite production build, backend Pytest, Docker smoke checks |
-| Browser | Registration, login, quota, reservation, DNS preview/save/edit/delete, admin sign-in, report moderation, responsive navigation |
-| Developer utilities | Name suggestions, registry availability, owned DNS diagnostics, provider guides |
-| Analytics | Actual owner-scoped counts and admin access checks; CSV formula safety |
-| Data | Separate staging database, backup and successful restore drill |
-| Security | Auth expiry, role and ownership denial tests, trusted proxies, distributed rate limiting, security header checks |
-| Billing | No actual checkout until approved; preserve existing quota and never simulate paid activation |
-| Public DNS | Delegated operator-controlled zone, real DNS resolution, reconciler retry and drift tests |
-| Documentation | Current screenshots, API reference, reproducible setup and limitations |
+| Gate | Required evidence | Current status |
+| --- | --- | --- |
+| Source | Reviewed branch diff, no credentials or private data in tracked files | Verified locally on `nexora-upgrade` |
+| Build | TypeScript and Vite production build, backend Pytest, Docker smoke checks | Local build & Pytest verified; Docker Compose CI pending push |
+| Browser | Registration, login, session reload, quota, reservation, DNS preview/save/edit/delete, health check, notifications, billing, API keys, admin sign-in, moderation, responsive navigation | Locally verified via `tests/browser/test_ui.py`; remote CI pending push |
+| Developer utilities | Name generator, registry availability, owned DNS diagnostics, SSRF guardrails, provider templates | Verified in `backend/test_developer_tools.py` |
+| Analytics & Phase 8 | Owner-scoped analytics, persistent notifications, activity history, scoped API keys, genuine CLI | Verified in `backend/test_phase8.py` |
+| Security | Auth expiry/rotation, role and ownership denial, trusted proxies, distributed rate limiting, security headers | Verified in `backend/test_auth.py`, `test_admin.py`, `test_security.py` |
+| Billing | Disabled payment provider, preserved 5-domain preview quota, idempotent webhook lifecycle | Verified in `backend/test_billing.py`; live Stripe intentionally disabled |
+| Data | Separate staging database, PostgreSQL migration `001`–`008` run, backup and restore drill | Migration scripts prepared; separate staging Neon branch & restore drill pending operator |
+| Public DNS | Delegated operator-controlled zone, authoritative PowerDNS, reconciliation retry and drift tests | Reconciliation & drift logic tested locally; real parent zone & PowerDNS externally blocked |
+| Documentation | Current screenshots, `docs/NEXORA_API.md`, `docs/CLI.md`, setup, security & rollback docs | Complete on `nexora-upgrade` |
 
-## Verification procedure
+## Verification & Rollback Procedure
 
-1. Review GitHub Actions results for the exact candidate commit. Resolve failures without disabling tests.
-2. Use a disposable local Docker database for integration tests; never use production data or credentials.
-3. Run the frontend build with `npm --prefix frontend run build`.
-4. Run the existing Pytest and Playwright workflows as configured by the repository.
-5. Verify isolated preview deployment, including browser security headers and no unexpected external requests.
-6. Capture new screenshots using synthetic accounts only.
-7. Review changes and migration compatibility before production promotion. Preserve the previous verified deployment for rollback.
-8. Smoke-test production read-only health and availability endpoints after promotion.
-
-## Deferred work
-
-Phase 8 persistent activity, notifications, API keys and CLI remain incomplete. Payment processing is intentionally disabled. Subscription backend is not yet implemented. The existing admin browser regression must be resolved before release. No real delegated DNS zone is configured.
-
-Do not publish private credentials, admin data or backup files. See PRODUCTION_CHECKLIST.md for infrastructure and operational gates.
+1. Push verified `nexora-upgrade` commits to `origin` after GitHub authentication and confirm both `DomainFlow CI` and `DomainFlow Browser` pass on the exact candidate SHA.
+2. Provision an isolated Neon staging branch before running any mutation smoke tests against a hosted preview.
+3. Back up production PostgreSQL (`sh deploy/backup.sh ./backups`) and verify restoration on a disposable database before running `python backend/migrate.py` (`001`–`008`).
+4. Preserve the current production Vercel deployment ID / `main` commit SHA (`7db1b9c`) before promoting. To roll back:
+   - Revert Vercel production deployment to the prior verified production deployment in the Vercel dashboard (or `vercel rollback`), and
+   - Keep database schema changes additive (all migrations `001`–`008` are additive/non-destructive to existing user/domain rows, except `005` dropping the single-record-per-type unique constraint in favor of `(domain_id, kind, value)`).
+5. Smoke-test `/health` and `/api/v1/domains/availability` read-only after promotion.
