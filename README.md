@@ -4,7 +4,7 @@
 
 Self-hosted subdomain provisioning and DNS management platform, built with React, TypeScript, FastAPI and PostgreSQL.
 
-> Development preview: database reservations are implemented in source code. Public DNS, HTTPS and production deployment are not active. Builds and tests have not yet been verified.
+> Development preview: database reservations are implemented in source code. Public DNS, HTTPS and production deployment are not active. Backend tests, frontend build and Docker/PostgreSQL smoke checks passed in CI run #2.
 
 ## System architecture
 
@@ -208,7 +208,7 @@ flowchart TD
     O[Trusted operator] -. Separate management network .-> D[PowerDNS authoritative server]
 ```
 
-Docker Compose builds the frontend and backend, initializes the development schema, and runs PostgreSQL with a persistent volume. The web port is bound to loopback; database and API ports are private. DNS publishing remains disabled. See [deployment instructions](deploy/DEPLOYMENT.md), [Nginx TLS template](deploy/nginx/domainflow.conf.example) and [PowerDNS infrastructure guide](deploy/POWERDNS.md). PowerDNS installation, certificate issuance and public deployment are not part of the default stack. Container builds have not yet been verified.
+Docker Compose builds the frontend and backend, initializes the development schema, and runs PostgreSQL with a persistent volume. The web port is bound to loopback; database and API ports are private. DNS publishing remains disabled. See [deployment instructions](deploy/DEPLOYMENT.md), [Nginx TLS template](deploy/nginx/domainflow.conf.example) and [PowerDNS infrastructure guide](deploy/POWERDNS.md). PowerDNS installation, certificate issuance and public deployment are not part of the default stack. Container builds passed in CI run #2.
 
 ## Local development
 
@@ -229,7 +229,7 @@ npm install
 npm run dev
 ```
 
-Tests, from backend: `pytest`. Frontend build, from frontend: `npm run build`. These commands are documented but not yet verified. See [authentication setup](backend/AUTH.md).
+Tests, from backend: `pytest`. Frontend build, from frontend: `npm run build`. Backend tests and the frontend build passed in CI run #2. See [authentication setup](backend/AUTH.md).
 
 ## DNS management and moderation interfaces
 
@@ -261,6 +261,20 @@ flowchart TD
 
 [GitHub Actions runs](https://github.com/ayush-barot/domainflow/actions). CI uses disposable test credentials and a local database. DNS publication remains disabled. Test source and workflow configuration are not proof of a passing run; consult the actual run results.
 
+## Verified test results
+
+[CI run #2](https://github.com/ayush-barot/domainflow/actions/runs/48319402070), December 9, 2026, verified at commit `adf8d1f`.
+
+| Check | Result |
+| --- | --- |
+| Backend pytest | 21 passed, 1 warning (2.24 seconds) |
+| TypeScript and production frontend build | Passed |
+| Docker Compose configuration and container build | Passed |
+| HTTP health and landing page smoke checks | Passed |
+| PostgreSQL registration and domain reservation smoke test | Passed |
+
+The backend log reports a Starlette TestClient deprecation warning; the runner also reports older action runtime deprecations. These did not fail the checks. Browser end-to-end tests, real PowerDNS integration, production security and public deployment remain unverified.
+
 ## Screenshots
 
 Actual screenshots will be added after the application is built and rendered. No fabricated live screenshots.
@@ -282,7 +296,8 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Initial rate limits, domain quota and development schema upgrade source
 - [ ] Versioned migrations, distributed limits and email verification
 - [x] CI workflow and additional regression test source
-- [ ] Verify CI results and fix failures
+- [x] Verify initial CI results (21 backend tests and build/smoke checks passed)
+- [ ] Browser end-to-end tests and dependency warning review
 - [x] Docker Compose, Nginx and TLS configuration templates
 - [ ] Verify container builds, configure PowerDNS server, parent domain and public TLS deployment
 
