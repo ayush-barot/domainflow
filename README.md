@@ -342,6 +342,10 @@ flowchart TD
     E --> F[Audit event]
 ```
 
+## Database optimization
+
+PostgreSQL primary keys, unique email and name constraints, ownership and DNS indexes were inspected on the hosted database. The compound index `ix_abuse_reports_reporter_status_name` was applied to Neon and added to model metadata and idempotent migration `002_abuse_lookup_index.sql`. It supports duplicate and quota lookups; no measured performance improvement is claimed. The existing database rows were not changed.
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
