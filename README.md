@@ -247,6 +247,20 @@ flowchart TD
 
 Both interfaces use authenticated backend APIs. DNS publishing and domain suspension are not activated by these controls. Runtime and browser verification are pending.
 
+## Continuous integration
+
+```mermaid
+flowchart TD
+    A[GitHub push or pull request] --> B[Backend pytest]
+    A --> C[TypeScript and frontend build]
+    A --> D[Docker Compose and PostgreSQL smoke test]
+    B --> E[CI results]
+    C --> E
+    D --> E
+```
+
+[GitHub Actions runs](https://github.com/ayush-barot/domainflow/actions). CI uses disposable test credentials and a local database. DNS publication remains disabled. Test source and workflow configuration are not proof of a passing run; consult the actual run results.
+
 ## Screenshots
 
 Actual screenshots will be added after the application is built and rendered. No fabricated live screenshots.
@@ -267,7 +281,8 @@ Actual screenshots will be added after the application is built and rendered. No
 - [ ] Live DNS verification and scheduled reconciliation
 - [x] Initial rate limits, domain quota and development schema upgrade source
 - [ ] Versioned migrations, distributed limits and email verification
-- [ ] CI and verified integration tests
+- [x] CI workflow and additional regression test source
+- [ ] Verify CI results and fix failures
 - [x] Docker Compose, Nginx and TLS configuration templates
 - [ ] Verify container builds, configure PowerDNS server, parent domain and public TLS deployment
 
