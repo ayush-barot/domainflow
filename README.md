@@ -277,7 +277,19 @@ The backend log reports a Starlette TestClient deprecation warning; the runner a
 
 ## Screenshots
 
-Actual screenshots will be added after the application is built and rendered. No fabricated live screenshots.
+The [browser workflow](https://github.com/ayush-barot/domainflow/actions/workflows/browser.yml) captures actual Chromium screenshots from the Docker-hosted application using synthetic test accounts. Open a successful run and download its `website-screenshots` artifact to view the landing page, user workspace, DNS manager, admin console and mobile layout. Images will be embedded here only after the PNG files are verified and committed.
+
+```mermaid
+flowchart TD
+    A[Start isolated Docker stack] --> B[Chromium desktop workflow]
+    B --> C[Registration and domain reservation]
+    C --> D[DNS preview, save, edit and deletion]
+    D --> E[Abuse report and admin review]
+    E --> F[Mobile layout check]
+    F --> G[Upload screenshot artifact]
+```
+
+Browser workflow results are not yet verified. DNS publication remains disabled.
 
 ## Roadmap
 
