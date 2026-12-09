@@ -32,6 +32,8 @@ def token(user):
 
 @router.post("/register", status_code=201)
 def register(body: Credentials, db: Session = Depends(get_db)):
+    if os.getenv("DOMAINFLOW_PUBLIC_MODE") == "true":
+        raise HTTPException(403, "Registration is closed during private staging")
     secret()
     user = User(email=str(body.email).lower(), password_hash=hasher.hash(body.password))
     db.add(user)
