@@ -1,0 +1,31 @@
+from security import RateLimiter
+from test_auth import client
+from test_domains import account
+from main import app
+from db import User, get_db
+from sqlalchemy import select
+
+def test_rate_limiter():
+    limiter = RateLimiter(2)
+    assert limiter.allow("one", 1)
+    assert not limiter.allow("one", 1)
+    assert limiter.allow("two", 1)
+    assert not limiter.allow("three", 1)
+
+def test_abuse_review(client):
+    owner = account(client, "owner@example.com")
+    client.post("/api/v1/domains", json={"name":"portfolio"}, headers=owner)
+    result = client.post("/api/v1/abuse/reports", json={"name":"portfolio","reason":"Example abuse report for testing"}, headers=owner)
+    assert result.status_code == 201
+    assert client.get("/api/v1/admin/reports", headers=owner).status_code == 403
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        db.scalar(select(User).where(User.email == "owner@example.com")).is_admin = True
+        db.commit()
+    finally:
+        gen.close()
+    url = "/api/v1/admin/reports/" + str(result.json()["id"])
+    assert client.patch(url, json={"status":"reviewed","note":"Test review"}, headers=owner).status_code == 200
+    assert client.get("/api/v1/admin/audit", headers=owner).json()[0]["action"] == "report.reviewed"
+    assert client.patch(url, json={"status":"dismissed","note":"Repeat review"}, headers=owner).status_code == 409
