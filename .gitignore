@@ -11,4 +11,4 @@ dist/
 backups/
 *.dump
 *.dump.partial
-screenshots/
+/screenshots/
