@@ -1,0 +1,63 @@
+name: Nexora PowerDNS Integration
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/powerdns-integration.yml'
+      - 'tests/powerdns/**'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/powerdns-integration.yml'
+      - 'tests/powerdns/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  authoritative-dns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated authoritative DNS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pdns-server pdns-backend-sqlite3 sqlite3 dnsutils
+          sudo systemctl stop pdns || true
+          mkdir -p "$RUNNER_TEMP/nexora-pdns"
+          schema="$(dpkg -L pdns-backend-sqlite3 | grep -E '/schema[^/]*\.sql$' | head -n 1)"
+          test -n "$schema"
+          sqlite3 "$RUNNER_TEMP/nexora-pdns/zone.sqlite3" < "$schema"
+          cat > "$RUNNER_TEMP/nexora-pdns/pdns.conf" <<EOF
+          launch=gsqlite3
+          gsqlite3-database=$RUNNER_TEMP/nexora-pdns/zone.sqlite3
+          local-address=127.0.0.1
+          local-port=15353
+          api=yes
+          api-key=ci-local-only-key
+          webserver=yes
+          webserver-address=127.0.0.1
+          webserver-port=18081
+          webserver-allow-from=127.0.0.1
+          daemon=no
+          guardian=no
+          socket-dir=$RUNNER_TEMP/nexora-pdns
+          EOF
+          pdns_server --config-dir="$RUNNER_TEMP/nexora-pdns" > "$RUNNER_TEMP/nexora-pdns/server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS -H 'X-API-Key: ci-local-only-key' http://127.0.0.1:18081/api/v1/servers/localhost/zones > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS -H 'X-API-Key: ci-local-only-key' http://127.0.0.1:18081/api/v1/servers/localhost/zones
+      - name: Install locked application dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Exercise actual DNS API and authoritative queries
+        env:
+          PYTHONPATH: backend
+        run: python tests/powerdns/integration.py
+      - if: always()
+        name: PowerDNS diagnostics
+        run: cat "$RUNNER_TEMP/nexora-pdns/server.log" || true

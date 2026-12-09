@@ -23,3 +23,7 @@ Keep the Vercel portal, PostgreSQL and authoritative DNS operator separate. Do n
 Read-only drift comparisons now distinguish missing or unexpected RRsets, count mismatches, same-count content mismatches, and TTL mismatches. Local values are formatted using the same record formatter as publishing. Equivalent but differently represented remote values may be reported as drift; review before any correction. This helper is not a scheduled monitor or live DNS verification.
 
 No actual nameserver, parent zone, public DNS or payment provisioning is performed by this update. Test against a dedicated nonproduction PowerDNS zone before enabling any operator publishing. A Vercel portal hostname is not a delegated DNS namespace.
+
+## Isolated authoritative integration test
+
+The Nexora PowerDNS Integration workflow starts a temporary PowerDNS instance on a GitHub-hosted runner, using SQLite, a reserved .test zone, loopback-only API and DNS ports, and disposable credentials. It exercises the application reconciliation code and checks authoritative DNS answers with dig. It does not delegate a real zone, use Neon, or access production. A passing test is required before proceeding to real DNS infrastructure; it does not certify public delegation or redundancy.
