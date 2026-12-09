@@ -27,7 +27,7 @@ export default function Admin({token}:{token:string}){
  function exportCsv(){
   const safe=(v:unknown)=>{let s=String(v??'');if(/^[\s]*[=+@\-]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
   const csv=[['Name','Owner ID','Owner email','Reservation date','DNS'],...domains.slice(0,25).map(d=>[d.name,d.owner_id,d.owner_email,d.created_at,d.dns_active?'Active':'Inactive'])].map(r=>r.map(safe).join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='domainflow-domains-page-'+(page+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='nexora-domains-page-'+(page+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  return <section className="adminpanel"><div className="sectiontag">OPERATOR CONSOLE</div><h2>Platform administration</h2><p className="muted">Registry overview and abuse report review. DNS suspension is not enabled.</p><button disabled={loading} onClick={()=>setRevision(v=>v+1)}>Refresh</button>
  {loading&&<p role="status">Loading registry…</p>}{error&&<p role="alert" className="error">{error}</p>}
