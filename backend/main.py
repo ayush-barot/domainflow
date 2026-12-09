@@ -20,3 +20,6 @@ def validate(request: NameRequest):
         raise HTTPException(422, "Invalid DNS label")
     return {"name": name, "valid": True, "reserved": name in RESERVED,
             "availability": "not_checked", "provisioning_enabled": False}
+
+from auth import router as auth_router
+app.include_router(auth_router)
