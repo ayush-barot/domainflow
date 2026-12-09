@@ -361,6 +361,10 @@ flowchart TD
 
 PostgreSQL primary keys, unique email and name constraints, ownership and DNS indexes were inspected on the hosted database. The compound index `ix_abuse_reports_reporter_status_name` was applied to Neon and added to model metadata and idempotent migration `002_abuse_lookup_index.sql`. It supports duplicate and quota lookups; no measured performance improvement is claimed. The existing database rows were not changed.
 
+## Dedicated administration console
+
+Open `/admin` and sign in with an administrator account. The console supports email/domain search, paginated owner email and reservation timestamps, and CSV export of the current domain page. The existing workspace admin panel remains available. Backend administrator checks protect every registry query. Sessions remain in memory and expire. Historical user signup timestamps and registration trend analytics are not implemented; no sales data is collected. Deployment and new regression tests require verification.
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
