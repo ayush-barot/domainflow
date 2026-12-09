@@ -20,6 +20,7 @@ export default function Dashboard(){
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
  const [name,setName]=useState('');
+ useEffect(()=>{const listener=(e:Event)=>{const value=(e as CustomEvent<string>).detail;if(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(value))setName(value);};window.addEventListener('nexora:reserve',listener);return()=>window.removeEventListener('nexora:reserve',listener);},[]);
  const [selected,setSelected]=useState<number|null>(null);
  const [kind,setKind]=useState('CNAME');
  const [value,setValue]=useState('');
