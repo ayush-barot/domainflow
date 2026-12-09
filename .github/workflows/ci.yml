@@ -17,6 +17,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify generated dependency lock checksums
+        working-directory: .
+        run: |
+          sha256sum -c <<'EOF'
+          36bdfb06150e6f2ef6c9e6529b45ba79f121d91cab921dfd3857e51e9e3115a2  frontend/package-lock.json
+          453eb8830afc3b8ab23cf566667be6a1d5ade63f06d1e66d30b18d7aa14f1556  requirements.lock.txt
+          9e660597c72d948476d39a365b160899f0621dca2dbbcaf2503a0c23609d28f7  backend/requirements.lock.txt
+          EOF
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
   frontend:
@@ -30,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
   compose:
     runs-on: ubuntu-latest
