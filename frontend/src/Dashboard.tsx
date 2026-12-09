@@ -1,7 +1,9 @@
 import {useState, useEffect, type FormEvent} from 'react';
 
+import Admin from './Admin';
+
 type Domain = {id:number;name:string;status:string;dns_active:boolean};
-type Account = {id:number;email:string};
+type Account = {id:number;email:string;is_admin:boolean};
 type Preview = {rrset:{name:string;type:string;ttl:number;records:{content:string}[]};applied:boolean};
 async function api<T>(path:string, token?:string, method='GET', body?:unknown):Promise<T>{
  const response=await fetch('/api/v1'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
@@ -51,6 +53,7 @@ export default function Dashboard(){
  <form className="accountpanel" onSubmit={claim}><label htmlFor="claim-name">Reserve a name</label><input id="claim-name" required maxLength={63} value={name} onChange={e=>setName(e.target.value)} placeholder="my-portfolio"/><button disabled={busy}>Reserve name</button></form>
  <div className="domainlist"><h3>Your reservations</h3>{domains.length===0?<p className="muted">No reservations yet.</p>:domains.map(d=><article className="domainrow" key={d.id}><div><strong>{d.name}</strong><p className="muted">Reserved · DNS inactive</p></div><div className="domainactions"><button disabled={busy} onClick={()=>{setSelected(d.id);setPreview(null);setValue('');}}>DNS preview</button><button className="danger" disabled={busy} onClick={()=>release(d)}>Release</button></div></article>)}</div>
  {selected!==null&&<form className="accountpanel" onSubmit={dns}><h3>DNS preview — {domains.find(d=>d.id===selected)?.name}</h3><label htmlFor="record-type">Record type</label><select id="record-type" value={kind} onChange={e=>{setKind(e.target.value);setPreview(null);}}>{['A','AAAA','CNAME','TXT'].map(t=><option key={t}>{t}</option>)}</select><label htmlFor="record-value">Record value</label><input id="record-value" required maxLength={253} value={value} onChange={e=>{setValue(e.target.value);setPreview(null);}}/><label htmlFor="record-ttl">TTL (seconds)</label><input id="record-ttl" type="number" required min={60} max={86400} value={ttl} onChange={e=>{setTtl(Number(e.target.value));setPreview(null);}}/><button disabled={busy}>Validate record</button>{preview&&<div role="status" className="previewresult"><strong>Preview only — not published</strong><p>{preview.rrset.name} · {preview.rrset.type} · TTL {preview.rrset.ttl}</p><p>{preview.rrset.records.map(r=>r.content).join(', ')}</p></div>}</form>}
+ {account.is_admin&&<Admin token={token}/>}
  </>}
  <p role="status" className="feedback">{message}</p></section>;
 }
