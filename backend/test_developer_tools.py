@@ -88,3 +88,53 @@ def test_workspace_summary_owner_scoped(client):
     assert summary["record_types"] == {"A": 1, "AAAA": 0, "CNAME": 0, "TXT": 0, "MX": 0, "CAA": 0, "SRV": 0}
     assert {r["name"] for r in summary["recent_reservations"]} == {"alice-one", "alice-two"}
     assert summary["public_dns_verified"] is False
+
+
+def test_ssrf_validation_and_hosting_template_preview(client):
+    import pytest
+    import developer_tools as dt
+
+    for unsafe in ("127.0.0.1", "10.0.0.5", "172.16.0.1", "192.168.1.1", "169.254.169.254", "::1", "100.64.0.1", "::ffff:127.0.0.1"):
+        with pytest.raises(dt.SSRFError):
+            dt.validate_public_ip(unsafe)
+
+    assert str(dt.validate_public_ip("93.184.216.34")) == "93.184.216.34"
+
+    # DNS rebinding defense: hostname resolving to loopback/metadata IP is blocked
+    def fake_rebinding_resolver(host, port, type=None):
+        return [(None, None, None, None, ("169.254.169.254", 443))]
+
+    with pytest.raises(dt.SSRFError):
+        dt.resolve_and_validate_host("rebind.example.org", resolver=fake_rebinding_resolver)
+
+    with pytest.raises(dt.SSRFError):
+        dt.validate_safe_https_url("http://example.org/")
+
+    owner = account(client, "tools-owner@example.com")
+    dom = client.post("/api/v1/domains", json={"name": "tool-site"}, headers=owner).json()
+    did = dom["id"]
+
+    # Diagnostics probe blocks unsafe URLs and stays disabled by default
+    assert client.post(
+        "/api/v1/tools/diagnostics/probe",
+        json={"domain_id": did, "target_url": "http://169.254.169.254/latest/meta-data"},
+        headers=owner,
+    ).status_code == 422
+
+    # Hosting templates & preview
+    tpls = client.get("/api/v1/tools/hosting-templates").json()
+    assert {p["id"] for p in tpls["providers"]} == {"vercel", "netlify", "github_pages", "render"}
+    bad_netlify = client.post(
+        "/api/v1/tools/hosting-templates/preview",
+        json={"provider": "netlify", "domain_id": did, "target": "wrong.example.com"},
+        headers=owner,
+    )
+    assert bad_netlify.status_code == 422
+    good_netlify = client.post(
+        "/api/v1/tools/hosting-templates/preview",
+        json={"provider": "netlify", "domain_id": did, "target": "my-site.netlify.app"},
+        headers=owner,
+    )
+    assert good_netlify.status_code == 200
+    assert good_netlify.json()["rrset"]["records"][0]["content"] == "my-site.netlify.app."
+    assert good_netlify.json()["verification"] == "not_verified"

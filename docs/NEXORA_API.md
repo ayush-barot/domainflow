@@ -181,15 +181,27 @@ Supported record types: `A`, `AAAA`, `CNAME`, `TXT`, `MX`, `CAA`, `SRV` (TTL `60
   {
     "keywords": "portfolio studio",
     "style": "modern",
-    "max_length": 24
+    "max_length": 24,
+    "include_hyphens": true,
+    "available_only": false,
+    "limit": 16
   }
   ```
   Supported styles: `modern`, `professional`, `minimal`, `startup`, `developer`, `creative`.
-- **Response (`200 OK`):** Rule-based name suggestions (up to 16) checked against the local `domains` table.
+- **Response (`200 OK`):** Rule-based name suggestions (up to 24) checked against the local `domains` table.
+
+### `GET /api/v1/tools/hosting-templates` & `POST /api/v1/tools/hosting-templates/preview`
+- `GET` returns structured provider templates for `vercel`, `netlify`, `github_pages`, and `render`.
+- `POST` (owner-only) validates a provider target against provider suffix rules and returns a non-mutating RRset preview.
 
 ### `GET /api/v1/tools/dns-health/{domain_id}`
 - **Access:** Domain owner only
-- **Response (`200 OK`):** Stored-configuration validation, CNAME conflict check, sync states, and recommendations (`public_resolution`, `tls`, and `connectivity` remain `"not_checked"`).
+- **Response (`200 OK`):** Stored-configuration validation across all 7 record types, CNAME conflict check, sync states, and recommendations (`public_resolution`, `tls`, and `connectivity` remain `"not_checked"`).
+
+### `POST /api/v1/tools/diagnostics/probe`
+- **Access:** Domain owner only
+- **Request body:** `{"domain_id": 1, "target_url": "https://example.org"}`
+- Validates HTTPS-only targets against SSRF rules (blocking private/loopback/link-local/metadata IPs, CGNAT, non-443 ports, and DNS rebinding). Remains disabled (`"status": "disabled"`) unless `LIVE_DIAGNOSTICS_ENABLED=true`.
 
 ### `GET /api/v1/tools/workspace-summary`
 - **Access:** Bearer JWT required
