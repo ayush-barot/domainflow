@@ -329,6 +329,19 @@ See [free infrastructure and operator handoff](deploy/FREE_INFRASTRUCTURE.md) fo
 
 Authenticated users can change their password by supplying their current password. New access tokens contain a keyed password-hash stamp, so password changes invalidate older tokens without a schema migration. Deploying this change also invalidates legacy tokens; sign in again. Password change attempts share the authentication rate limit, which is per process and not a distributed production control. Email verification and forgot-password delivery require a configured mail provider and remain pending. Regression test added; consult CI for verified results.
 
+## Abuse prevention
+
+Report submission validates trimmed reasons, rejects duplicate open reports from the same account for the same name, and limits each account to ten open reports. PostgreSQL user-row locking serializes submissions by reporter. Moderation remains admin-only with audit events. These controls do not suspend domains or publish DNS. Added regression tests; CI verification pending.
+
+```mermaid
+flowchart TD
+    A[Authenticated report] --> B[Validate name and reason]
+    B --> C[Check duplicate and account quota]
+    C --> D[Open report]
+    D --> E[Admin review]
+    E --> F[Audit event]
+```
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
