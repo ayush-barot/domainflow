@@ -38,3 +38,35 @@ def names(body: NamingRequest, db: Session = Depends(get_db)):
     options = candidates(body)
     taken = set(db.scalars(select(Domain.name).where(Domain.name.in_(options)))) if options else set()
     return {"method": "rule_based", "scope": "local_registry", "suggestions": [{"name": n, "available": n not in taken} for n in options]}
+
+
+from auth import current_user
+from db import User, DNSRecord
+from records import owned
+from dns import RecordRequest, build_rrset
+import os
+
+@router.get("/dns-health/{domain_id}")
+def dns_health(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    domain = owned(db, user, domain_id)
+    rows = list(db.scalars(select(DNSRecord).where(DNSRecord.domain_id == domain_id).order_by(DNSRecord.kind)))
+    live = [r for r in rows if not r.deleted]
+    conflict = any(r.kind == "CNAME" for r in live) and len(live) > 1
+    checks = []
+    for row in rows:
+        valid = True
+        try:
+            build_rrset(domain.name, os.getenv("DNS_PARENT_ZONE", "domainflow.test"), RecordRequest(type=row.kind, value=row.value, ttl=row.ttl))
+        except ValueError:
+            valid = False
+        checks.append({"type": row.kind, "valid": valid, "status": "deletion_pending" if row.deleted else "pending_sync" if row.dirty else "accepted_by_server"})
+    recommendations = []
+    if not live:
+        recommendations.append("Add a hosting record when you have a verified target.")
+    if conflict:
+        recommendations.append("Remove conflicting records before using CNAME.")
+    if any(not c["valid"] for c in checks):
+        recommendations.append("Review invalid stored record values and TTLs.")
+    if any(r.dirty for r in rows):
+        recommendations.append("Operator synchronization is required for pending changes.")
+    return {"name": domain.name, "scope": "stored_configuration", "public_resolution": "not_checked", "tls": "not_checked", "connectivity": "not_checked", "conflict": conflict, "checks": checks, "recommendations": recommendations}
