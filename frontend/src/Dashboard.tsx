@@ -60,7 +60,7 @@ export default function Dashboard(){
  {selected!==null&&<DnsRecords key={selected} token={token} domainId={selected}/>}
  <details className="accountpanel"><summary>Account security</summary><form onSubmit={changePassword}><label htmlFor="current-password">Current password</label><input id="current-password" type="password" autoComplete="current-password" minLength={12} maxLength={128} required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/><label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><button disabled={busy}>Change password</button></form></details>
  <ReportAbuse token={token}/>
- {account.is_admin&&<Admin token={token}/>}
+ {account.is_admin&&<><p><a className="navcta" href="/admin">Open dedicated admin console ↗</a></p><Admin token={token}/></>}
  </>}
  <p role="status" className="feedback">{message}</p></section>;
 }
