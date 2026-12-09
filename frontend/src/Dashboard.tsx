@@ -58,7 +58,16 @@ function refreshAccessToken(): Promise<{ access_token: string }> {
   return inflightRefresh;
 }
 
+const workspaceEntries = [{"id":"workspace","label":"Overview","icon":"overview"},{"id":"reservations","label":"My domains","icon":"globe"},{"id":"analytics","label":"Analytics","icon":"chart"},{"id":"billing","label":"Billing","icon":"card"},{"id":"notifications","label":"Notifications","icon":"bell"},{"id":"activity","label":"Activity","icon":"activity"},{"id":"developer-api","label":"Developer API","icon":"code"},{"id":"security","label":"Settings","icon":"settings"},{"id":"support","label":"Help and support","icon":"help"}];
+function currentView(){const hash=window.location.hash.slice(1);return workspaceEntries.some(item=>item.id===hash)?hash:'workspace';}
 export default function Dashboard() {
+  const [view,setView]=useState(currentView);
+  const [palette,setPalette]=useState(false);
+  const [query,setQuery]=useState('');
+  useEffect(()=>{const change=()=>setView(currentView());window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
+  useEffect(()=>{const shortcut=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(v=>!v);setQuery('')}if(e.key==='Escape')setPalette(false)};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut)},[]);
+  function openView(id:string){setView(id);window.location.hash=id;setPalette(false);setQuery('');}
+
   const [token, setToken] = useState('');
   const [account, setAccount] = useState<Account | null>(null);
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -157,6 +166,8 @@ export default function Dashboard() {
   function clearLocalSession() {
     window.history.replaceState(null, '', '/login');
     setMode('login');
+    setView('workspace');
+    setPalette(false);
     setToken('');
     setAccount(null);
     setDomains([]);
@@ -268,14 +279,14 @@ export default function Dashboard() {
             <img className="brandicon" src="/nexora.svg" alt="" /> nexora.
           </a>
           <span className="sidebar-caption">WORKSPACE</span>
-          <WorkspaceNav entries={[{"id":"workspace","label":"Overview","icon":"overview"},{"id":"reservations","label":"My domains","icon":"globe"},{"id":"analytics","label":"Analytics","icon":"chart"},{"id":"billing","label":"Billing","icon":"card"},{"id":"notifications","label":"Notifications","icon":"bell"},{"id":"activity","label":"Activity","icon":"activity"},{"id":"developer-api","label":"Developer API","icon":"code"},{"id":"security","label":"Settings","icon":"settings"},{"id":"support","label":"Help and support","icon":"help"}]}/>
+          <WorkspaceNav entries={workspaceEntries}/>
           <div className="sidebar-status"><span className="status-indicator"/>Registry preview<small>Public DNS inactive</small></div>
           {account.is_admin && <a href="/admin">Admin console ↗</a>}
         </aside>
       )}
       <section className="workspace" id="workspace">
-        <div className="sectiontag">YOUR WORKSPACE</div>
-        <h2>{account ? 'Manage your domains' : 'Start your account'}</h2>
+        <div className="workspace-toolbar"><div className="sectiontag">YOUR WORKSPACE {account&&<span> / {workspaceEntries.find(item=>item.id===view)?.label}</span>}</div>{account&&<button type="button" className="themebutton command-trigger" onClick={()=>{setQuery('');setPalette(true)}}>Search workspace <kbd>Ctrl K</kbd></button>}</div>
+        <h2>{account ? (view==='workspace'?'Manage your domains':workspaceEntries.find(item=>item.id===view)?.label) : 'Start your account'}</h2>
         <p className="muted">Development preview. Reservations are local; DNS changes are not published.</p>
         {!account ? (
           <div className="accountpanel">
@@ -390,7 +401,7 @@ export default function Dashboard() {
                 Sign out
               </button>
             </div>
-            <div className="metrics overview-metrics">
+            <div hidden={view!=='workspace'} className="workspace-view"><div className="metrics overview-metrics">
               <article><NavIcon name="globe"/>
                 <span className="muted">Reserved domains</span>
                 <h3>{domains.length}</h3>
@@ -409,7 +420,7 @@ export default function Dashboard() {
               <a href="#analytics"><NavIcon name="chart"/><span><strong>Explore analytics</strong><small>Usage and record mix</small></span><span aria-hidden="true">↗</span></a>
               <a href="#developer-api"><NavIcon name="code"/><span><strong>Developer tools</strong><small>Manage API access</small></span><span aria-hidden="true">↗</span></a>
             </div>
-            <form className="accountpanel" onSubmit={claim}>
+            </div><div hidden={view!=='workspace'&&view!=='reservations'} className="workspace-view"><form className="accountpanel" onSubmit={claim}>
               <label htmlFor="claim-name">Reserve a name</label>
               <input
                 id="claim-name"
@@ -478,6 +489,7 @@ export default function Dashboard() {
                                 disabled={busy}
                                 onClick={() => {
                                   setSelected(d.id);
+                                  openView("reservations");
                                 }}
                               >
                                 Manage DNS
@@ -517,19 +529,19 @@ export default function Dashboard() {
                 <DnsHealth key={selected} token={token} domainId={selected} />
               </>
             )}
-            <WorkspaceAnalytics token={token} domainCount={domains.length} />
-            <NotificationsCenter token={token} refreshKey={eventBump} />
-            <ActivityHistory token={token} refreshKey={eventBump} />
-            <DeveloperApiPanel token={token} onChanged={() => setEventBump((v) => v + 1)} />
-            <Billing token={token} domainCount={domains.length} />
-            <AccountSettings
+            </div><div hidden={view!=='analytics'} className="workspace-view"><WorkspaceAnalytics token={token} domainCount={domains.length} /></div>
+            <div hidden={view!=='notifications'} className="workspace-view"><NotificationsCenter token={token} refreshKey={eventBump} /></div>
+            <div hidden={view!=='activity'} className="workspace-view"><ActivityHistory token={token} refreshKey={eventBump} /></div>
+            <div hidden={view!=='developer-api'} className="workspace-view"><DeveloperApiPanel token={token} onChanged={() => setEventBump((v) => v + 1)} /></div>
+            <div hidden={view!=='billing'} className="workspace-view"><Billing token={token} domainCount={domains.length} /></div>
+            <div hidden={view!=='security'} className="workspace-view"><AccountSettings
               token={token}
               account={account}
               onAccountUpdate={setAccount}
               onTokenRotate={setToken}
               onLogoutAll={clearLocalSession}
-            />
-            <div id="support">
+            /></div>
+            <div id="support" hidden={view!=='support'} className="workspace-view">
               <ReportAbuse token={token} />
             </div>
             {account.is_admin && (
@@ -544,6 +556,7 @@ export default function Dashboard() {
         <p role="status" className="feedback">
           {message}
         </p>
+        {account&&palette&&<dialog open className="command-palette" aria-label="Search workspace" onKeyDown={e=>{if(e.key==='Enter'){const first=workspaceEntries.find(item=>item.label.toLowerCase().includes(query.toLowerCase()));if(first){e.preventDefault();openView(first.id)}}}}><div className="command-header"><strong>Jump to a section</strong><button type="button" className="themebutton" onClick={()=>setPalette(false)}>Close</button></div><input autoFocus aria-label="Find workspace section" placeholder="Search sections…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="command-results">{workspaceEntries.filter(item=>item.label.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>openView(item.id)}><NavIcon name={item.icon}/>{item.label}<span>↵</span></button>)}{!workspaceEntries.some(item=>item.label.toLowerCase().includes(query.toLowerCase()))&&<p>No matching sections.</p>}</div></dialog>}
         <ConfirmDialog
           open={releaseTarget !== null}
           title="Release domain reservation"
