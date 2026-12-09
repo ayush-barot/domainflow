@@ -7,3 +7,7 @@ __pycache__/
 node_modules/
 dist/
 *.pyc
+
+backups/
+*.dump
+*.dump.partial
