@@ -63,7 +63,7 @@ export default function NameGenerator() {
           onChange={(e) => setKeywords(e.target.value)}
           placeholder="portfolio design studio"
         />
-        <label htmlFor="naming-style">Naming style</label>
+        <label htmlFor="naming-style">Naming style</label><div className="choice-grid" aria-label="Naming style shortcuts">{['modern','professional','minimal','startup','developer','creative'].map(s=><button type="button" key={s} aria-pressed={style===s} onClick={()=>setStyle(s)}>{s}</button>)}</div>
         <select id="naming-style" value={style} onChange={(e) => setStyle(e.target.value)}>
           {['modern', 'professional', 'minimal', 'startup', 'developer', 'creative'].map((s) => (
             <option key={s}>{s}</option>

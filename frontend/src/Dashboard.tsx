@@ -1,5 +1,6 @@
 import { useState, useEffect, type FormEvent } from 'react';
 
+import WorkspaceNav, { NavIcon } from './WorkspaceNav';
 import DnsRecords from './DnsRecords';
 import DnsHealth from './DnsHealth';
 import WorkspaceAnalytics from './WorkspaceAnalytics';
@@ -266,15 +267,9 @@ export default function Dashboard() {
           <a href="/" className="brand">
             <img className="brandicon" src="/nexora.svg" alt="" /> nexora.
           </a>
-          <a href="#workspace">Overview</a>
-          <a href="#reservations">My domains</a>
-          <a href="#analytics">Analytics</a>
-          <a href="#billing">Billing</a>
-          <a href="#notifications">Notifications</a>
-          <a href="#activity">Activity</a>
-          <a href="#developer-api">Developer API</a>
-          <a href="#security">Settings</a>
-          <a href="#support">Help and support</a>
+          <span className="sidebar-caption">WORKSPACE</span>
+          <WorkspaceNav entries={[{"id":"workspace","label":"Overview","icon":"overview"},{"id":"reservations","label":"My domains","icon":"globe"},{"id":"analytics","label":"Analytics","icon":"chart"},{"id":"billing","label":"Billing","icon":"card"},{"id":"notifications","label":"Notifications","icon":"bell"},{"id":"activity","label":"Activity","icon":"activity"},{"id":"developer-api","label":"Developer API","icon":"code"},{"id":"security","label":"Settings","icon":"settings"},{"id":"support","label":"Help and support","icon":"help"}]}/>
+          <div className="sidebar-status"><span className="status-indicator"/>Registry preview<small>Public DNS inactive</small></div>
           {account.is_admin && <a href="/admin">Admin console ↗</a>}
         </aside>
       )}
@@ -395,18 +390,18 @@ export default function Dashboard() {
                 Sign out
               </button>
             </div>
-            <div className="metrics">
-              <article>
+            <div className="metrics overview-metrics">
+              <article><NavIcon name="globe"/>
                 <span className="muted">Reserved domains</span>
                 <h3>{domains.length}</h3>
               </article>
-              <article>
+              <article><NavIcon name="activity"/>
                 <span className="muted">Live DNS</span>
                 <h3>{domains.filter((d) => d.dns_active).length}</h3>
               </article>
-              <article>
+              <article><NavIcon name="chart"/>
                 <span className="muted">Available reservation quota</span>
-                <h3>{Math.max(0, 5 - domains.length)}</h3>
+                <h3>{Math.max(0, 5 - domains.length)}</h3><meter aria-label="Used reservation quota" min={0} max={5} value={Math.min(5,domains.length)}/>
               </article>
             </div>
             <form className="accountpanel" onSubmit={claim}>
