@@ -1,0 +1,59 @@
+import re
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from auth import current_user
+from db import Domain, User, get_db
+
+router = APIRouter(prefix="/api/v1/domains", tags=["domains"])
+RESERVED = {"www", "api", "admin", "mail", "dns", "ns1", "ns2", "support", "app", "localhost", "autodiscover", "autoconfig", "status", "security", "abuse"}
+LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+class DomainRequest(BaseModel):
+    name: str = Field(max_length=253)
+
+def normalize(raw):
+    name = raw.strip().lower()
+    if not LABEL.fullmatch(name):
+        raise HTTPException(422, "Invalid DNS label")
+    return name
+
+def serialize(domain):
+    return {"id": domain.id, "name": domain.name, "status": "reserved", "dns_active": False}
+
+@router.get("/availability")
+def availability(name: str, db: Session = Depends(get_db)):
+    name = normalize(name)
+    reserved = name in RESERVED
+    taken = db.scalar(select(Domain.id).where(Domain.name == name)) is not None
+    return {"name": name, "available": not (reserved or taken), "reserved": reserved, "scope": "local_registry", "dns_active": False}
+
+@router.post("", status_code=201)
+def claim(body: DomainRequest, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    name = normalize(body.name)
+    if name in RESERVED:
+        raise HTTPException(409, "Reserved name")
+    domain = Domain(name=name, owner_id=user.id)
+    db.add(domain)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Name already claimed")
+    db.refresh(domain)
+    return serialize(domain)
+
+@router.get("")
+def list_domains(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [serialize(d) for d in db.scalars(select(Domain).where(Domain.owner_id == user.id).order_by(Domain.id))]
+
+@router.delete("/{domain_id}", status_code=204)
+def release(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    domain = db.scalar(select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id))
+    if not domain:
+        raise HTTPException(404, "Domain not found")
+    db.delete(domain)
+    db.commit()
+    return Response(status_code=204)
