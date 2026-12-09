@@ -13,7 +13,7 @@ flowchart TD
     U[Browser] --> F[React and TypeScript]
     F --> A[FastAPI REST API]
     A --> DB[(PostgreSQL)]
-    A -. Planned .-> D[PowerDNS]
+    A -. Adapter source, live writes disabled .-> D[PowerDNS]
     D -. Planned .-> P[Delegated parent domain]
     N[Nginx and TLS - planned] -.-> F
 ```
@@ -43,6 +43,26 @@ flowchart TD
     G -->|No| H[Associate name with owner]
     H -. Future phase .-> I[Provision real DNS record]
 ```
+
+## DNS engine architecture
+
+```mermaid
+flowchart TD
+    U[Authenticated domain owner] --> A[FastAPI DNS preview endpoint]
+    A --> B{Ownership verified?}
+    B -->|No| X[Reject request]
+    B -->|Yes| C[Validate record type, value and TTL]
+    C --> D[Build scoped RRset]
+    D --> E[Return preview - applied false]
+    D -. Internal adapter, not exposed for live writes .-> F[PowerDNS API]
+    F -. Deployment pending .-> G[Authoritative DNS server]
+```
+
+Supported record types: A, AAAA, CNAME and TXT. TTL range: 60–86400 seconds. The preview restricts changes to the exact owned subdomain. The internal adapter uses PowerDNS RRset replacement; it is not wired to live user writes. No records are persisted or published by the preview endpoint.
+
+Before enabling live writes, provision a dedicated delegated zone and private API access, implement durable desired-state storage, CNAME conflict checks, reconciliation, deletion cleanup, concurrency controls, quotas and abuse handling. Verify live behavior in an isolated test zone first.
+
+Reference: [PowerDNS zone API](https://docs.powerdns.com/authoritative/http-api/zone.html).
 
 ## Database relationships
 
@@ -75,6 +95,7 @@ erDiagram
 | POST | /api/v1/domains | Authenticated |
 | GET | /api/v1/domains | Authenticated |
 | DELETE | /api/v1/domains/{domain_id} | Owner only |
+| POST | /api/v1/domains/{domain_id}/dns/preview | Owner only |
 
 Availability refers only to the local registry, not external DNS. The landing page currently connects to name validation only.
 
@@ -109,7 +130,8 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Authentication and database model source
 - [x] Ownership-aware domain reservation API source
 - [ ] Frontend registration and account dashboard
-- [ ] PowerDNS provisioning and reconciliation
+- [x] PowerDNS adapter and DNS preview source
+- [ ] Live DNS provisioning, record persistence and reconciliation
 - [ ] Migrations, abuse controls, rate limits and email verification
 - [ ] CI and verified integration tests
 - [ ] Self-hosted deployment, parent domain and TLS
