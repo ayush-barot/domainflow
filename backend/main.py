@@ -39,4 +39,6 @@ app.include_router(records_router)
 from abuse import router as abuse_router
 from security import protect
 app.include_router(abuse_router)
+from developer_tools import router as tools_router
+app.include_router(tools_router)
 app.middleware('http')(protect)
