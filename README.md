@@ -84,7 +84,7 @@ The registry supports one value per record type per owned subdomain. The preview
 
 Publishing is disabled by default. An operator must configure a dedicated delegated zone, private PowerDNS API URL and secret, and explicitly set DNS_PUBLISH_ENABLED=true before running `python reconcile_dns.py` from backend. Use an isolated zone for verification first. Never expose the DNS API publicly. The operator script processes pending changes, not arbitrary drift; continuous scheduling, zone binding, full drift detection and public resolution verification remain pending. Do not change the configured parent zone after publishing records without a controlled migration. Applied status means the server accepted the request, not that public resolution or HTTPS works.
 
-The dashboard still offers DNS preview only; persistent records are accessible through the API until the UI is updated.
+The dashboard supports listing, saving, replacing and requesting deletion of desired DNS records, in addition to preview. Status is pending, deletion pending or accepted by the DNS server; none establishes public resolution.
 
 ## Database relationships
 
@@ -166,7 +166,7 @@ flowchart TD
     D --> G[Paginated domain registry]
 ```
 
-The administration console is read-only. Public registration cannot grant administrator access. A trusted operator can promote an existing account from the backend directory using `python promote_admin.py user@example.com`, or revoke the role using `python promote_admin.py user@example.com --revoke`. Never expose this command publicly.
+The registry overview is read-only; the moderation console supports review and dismissal of abuse reports. Public registration cannot grant administrator access. A trusted operator can promote an existing account from the backend directory using `python promote_admin.py user@example.com`, or revoke the role using `python promote_admin.py user@example.com --revoke`. Never expose this command publicly.
 
 For a fresh database, `python db.py` creates the current schema. Existing PostgreSQL development databases require a schema update before using this version: `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;`. Back up first. Formal migrations are pending.
 
@@ -184,7 +184,7 @@ flowchart TD
     H --> I[(Moderation audit event)]
 ```
 
-Initial limits: five reservations per account, ten authentication requests per minute per IP and 120 other API requests per minute per IP. The bounded in-memory limiter is per process, not distributed; deployment needs trusted proxy configuration and shared rate limits. Reports require an authenticated account. Admin reviews are recorded in an audit table; reviewing a report does not suspend a domain or change DNS. Moderation UI and full security audit logging are pending. Email verification, recovery, distributed throttling and production security testing are still required.
+Initial limits: five reservations per account, ten authentication requests per minute per IP and 120 other API requests per minute per IP. The bounded in-memory limiter is per process, not distributed; deployment needs trusted proxy configuration and shared rate limits. Reports require an authenticated account. Admin reviews are recorded in an audit table; reviewing a report does not suspend a domain or change DNS. Moderation UI and audit viewing are implemented in source; full security audit logging is pending. Email verification, recovery, distributed throttling and production security testing are still required.
 
 | Method | Endpoint | Access |
 | --- | --- | --- |
@@ -231,6 +231,22 @@ npm run dev
 
 Tests, from backend: `pytest`. Frontend build, from frontend: `npm run build`. These commands are documented but not yet verified. See [authentication setup](backend/AUTH.md).
 
+## DNS management and moderation interfaces
+
+```mermaid
+flowchart TD
+    A[Signed-in user] --> B[Select owned reservation]
+    B --> C[List desired DNS records]
+    C --> D[Add, edit or request deletion]
+    D --> E[Pending synchronization]
+    A --> F[Submit abuse report]
+    F --> G[Administrator review]
+    G --> H[Review or dismiss with note]
+    H --> I[Moderation audit log]
+```
+
+Both interfaces use authenticated backend APIs. DNS publishing and domain suspension are not activated by these controls. Runtime and browser verification are pending.
+
 ## Screenshots
 
 Actual screenshots will be added after the application is built and rendered. No fabricated live screenshots.
@@ -244,9 +260,11 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] PowerDNS adapter and DNS preview source
 - [x] Read-only admin dashboard and role checks source
 - [x] Abuse reporting, moderation review and audit API source
-- [ ] Moderation UI and DNS suspension workflow
+- [x] Abuse submission, moderation and audit UI source
+- [ ] DNS suspension workflow
 - [x] DNS desired-state storage and opt-in reconciliation script source
-- [ ] Live DNS verification, scheduled reconciliation and record management UI
+- [x] Persistent DNS record management UI source
+- [ ] Live DNS verification and scheduled reconciliation
 - [x] Initial rate limits, domain quota and development schema upgrade source
 - [ ] Versioned migrations, distributed limits and email verification
 - [ ] CI and verified integration tests
