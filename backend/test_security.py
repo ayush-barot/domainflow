@@ -29,3 +29,25 @@ def test_abuse_review(client):
     assert client.patch(url, json={"status":"reviewed","note":"Test review"}, headers=owner).status_code == 200
     assert client.get("/api/v1/admin/audit", headers=owner).json()[0]["action"] == "report.reviewed"
     assert client.patch(url, json={"status":"dismissed","note":"Repeat review"}, headers=owner).status_code == 409
+
+
+def test_rate_limiter_expiry_order(monkeypatch):
+    import security
+    clock = [0]
+    monkeypatch.setattr(security.time, "monotonic", lambda: clock[0])
+    limiter = RateLimiter(2)
+    assert limiter.allow("one", 1)
+    clock[0] = 10
+    assert limiter.allow("two", 1)
+    clock[0] = 61
+    assert limiter.allow("one", 1)
+    clock[0] = 71
+    assert limiter.allow("three", 1)
+
+def test_throttled_response_headers(client):
+    for _ in range(10):
+        client.post("/api/v1/auth/login", json={})
+    response = client.post("/api/v1/auth/login/", json={})
+    assert response.status_code == 429
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
