@@ -303,7 +303,7 @@ Latest [CI run #9](https://github.com/ayush-barot/domainflow/actions/runs/483213
 
 <!-- screenshot-gallery-end -->
 
-The [browser workflow](https://github.com/ayush-barot/domainflow/actions/workflows/browser.yml) captures actual Chromium screenshots from the Docker-hosted application using synthetic test accounts. Open a successful run and download its `website-screenshots` artifact to view the landing page, user workspace, DNS manager, admin console and mobile layout. Images below were captured in the successful browser run #3 using synthetic accounts.
+The [browser workflow](https://github.com/ayush-barot/domainflow/actions/workflows/browser.yml) captures actual Chromium screenshots from the Docker-hosted application using synthetic test accounts. Open a successful run and download its `website-screenshots` artifact to view the landing page, user workspace, DNS manager, admin console and mobile layout. Images above were captured in the successful browser run #3 using synthetic accounts.
 
 ```mermaid
 flowchart TD
@@ -316,6 +316,19 @@ flowchart TD
 ```
 
 Browser run #3 passed; the screenshot artifact is available. DNS publication remains disabled.
+
+## Production readiness
+
+See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
+
+```mermaid
+flowchart TD
+    A[Verified application build] --> B[Configuration preflight]
+    B --> C[Private staging]
+    C --> D[Security review and restore drill]
+    D --> E[Delegated DNS and TLS verification]
+    E --> F[Operator launch approval]
+```
 
 ## Roadmap
 
@@ -338,6 +351,9 @@ Browser run #3 passed; the screenshot artifact is available. DNS publication rem
 - [x] Browser end-to-end workflow verified (run #3)
 - [ ] Dependency warning review
 - [x] Docker Compose, Nginx and TLS configuration templates
-- [ ] Verify container builds, configure PowerDNS server, parent domain and public TLS deployment
+- [x] Container builds verified in CI
+- [x] Actual browser screenshots embedded
+- [x] Initial staging preflight and backup script source
+- [ ] Production security review, PowerDNS server, parent domain and public TLS deployment
 
 No Vercel dependency. Public operation requires reachable infrastructure and a delegated parent domain.
