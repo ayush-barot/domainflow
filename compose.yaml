@@ -22,6 +22,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       DNS_PARENT_ZONE: ${DNS_PARENT_ZONE:-domainflow.test}
       DNS_PUBLISH_ENABLED: "false"
+      DOMAINFLOW_PUBLIC_MODE: ${DOMAINFLOW_PUBLIC_MODE:-false}
+      PUBLIC_REGISTRATION_ENABLED: "false"
     depends_on:
       db:
         condition: service_healthy
