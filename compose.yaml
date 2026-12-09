@@ -24,6 +24,8 @@ services:
       DNS_PUBLISH_ENABLED: "false"
       DOMAINFLOW_PUBLIC_MODE: ${DOMAINFLOW_PUBLIC_MODE:-false}
       PUBLIC_REGISTRATION_ENABLED: "false"
+      TRUSTED_PROXY_IPS: "172.30.90.10"
+      RATE_LIMIT_BACKEND: "database"
     depends_on:
       db:
         condition: service_healthy

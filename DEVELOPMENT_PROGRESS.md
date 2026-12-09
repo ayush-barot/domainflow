@@ -10,8 +10,10 @@
 - Audited 46 prior commits on `nexora-upgrade` relative to `origin/main` across 24 files.
 - Verified improvements implemented on `nexora-upgrade`:
   - Fixed `tests/browser/test_ui.py` for dedicated `/admin` authentication, normal-user denial, accessible confirmation dialogs, session reload, notifications, billing, and API key flows.
-  - Added comprehensive backend tests across `test_admin.py`, `test_auth.py`, `test_billing.py`, `test_developer_tools.py`, `test_dns.py`, `test_phase8.py`, `test_reconcile.py`, `test_records.py`, and `test_security.py`.
+  - Added comprehensive backend tests across `test_admin.py`, `test_auth.py`, `test_billing.py`, `test_developer_tools.py`, `test_dns.py`, `test_migrate.py`, `test_phase8.py`, `test_reconcile.py`, `test_records.py`, and `test_security.py` (61 passed locally).
   - Created `docs/NEXORA_API.md`, `docs/CLI.md`, `docs/PAYMENT_INTEGRATION.md`, `docs/SECURITY_AND_DNS_ACTIVATION.md`, and captured 13 current screenshots in `docs/screenshots/` from the running production Vite bundle.
+  - Resolved PostgreSQL 16 Docker Compose startup failure observed in CI #106 / Browser #102 on `176d096` (`NotNullViolation` on `plans.created_at` during `003_billing_foundations.sql` seed insert after `Base.metadata.create_all()`) by adding `server_default=func.now()` in `db.py`, setting default + explicit `NOW()` in `003_billing_foundations.sql`, executing statements cleanly in `migrate.py`, and adding `test_migrate.py`.
+  - Verified Vercel ASGI entrypoint (`api/index.py`) health check locally and identified Vercel preview URL `https://domainflow-git-nexora-upgrade-ayush-barots-projects.vercel.app` (currently gated behind Vercel Authentication SSO).
 
 ## Phase Status Classification
 

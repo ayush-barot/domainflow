@@ -49,16 +49,27 @@ jobs:
           python3 - <<'PY'
           import json, urllib.request
           base = "http://127.0.0.1:8080/api/v1"
-          def call(path, body, token=None):
+          def call(path, body=None, token=None, headers_extra=None):
               headers = {"Content-Type":"application/json"}
               if token:
                   headers["Authorization"] = "Bearer " + token
-              req = urllib.request.Request(base+path, data=json.dumps(body).encode(), headers=headers)
+              if headers_extra:
+                  headers.update(headers_extra)
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(base+path, data=data, headers=headers)
               with urllib.request.urlopen(req) as res:
                   return json.load(res)
+          plans = call("/billing/plans")
+          assert not plans["payments_enabled"] and len(plans["plans"]) == 3
           auth = call("/auth/register", {"email":"ci@example.com","password":"ci-test-password-123"})
-          domain = call("/domains", {"name":"ci-portfolio"}, auth["access_token"])
+          tok = auth["access_token"]
+          domain = call("/domains", {"name":"ci-portfolio"}, tok)
           assert domain["name"] == "ci-portfolio" and not domain["dns_active"]
+          notifs = call("/notifications", None, tok)
+          assert notifs["unread_count"] >= 1
+          key = call("/developer/keys", {"name":"ci-key","scopes":["domains:read","tools:read"]}, tok)
+          who = call("/dev/whoami", None, None, {"X-API-Key": key["api_key"]})
+          assert who["owner_email"] == "ci@example.com"
           PY
       - if: failure()
         run: docker compose logs --no-color

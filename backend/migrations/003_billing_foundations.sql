@@ -50,9 +50,11 @@ CREATE TABLE IF NOT EXISTS billing_webhook_events (
     processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-INSERT INTO plans (code, name, monthly_price_cents, currency, proposed_domain_quota, features_json, active)
+ALTER TABLE plans ALTER COLUMN created_at SET DEFAULT NOW();
+
+INSERT INTO plans (code, name, monthly_price_cents, currency, proposed_domain_quota, features_json, active, created_at)
 VALUES
-    ('free', 'Free', 0, 'USD', 1, '["Personal projects", "Basic DNS management", "Rule-based name generator"]', TRUE),
-    ('pro', 'Pro', 499, 'USD', 10, '["Developer projects", "Advanced DNS management", "Priority configuration diagnostics"]', TRUE),
-    ('business', 'Business', 1499, 'USD', 50, '["Multiple projects", "Team-oriented features", "Extended API rate limits"]', TRUE)
+    ('free', 'Free', 0, 'USD', 1, '["Personal projects", "Basic DNS management", "Rule-based name generator"]', TRUE, NOW()),
+    ('pro', 'Pro', 499, 'USD', 10, '["Developer projects", "Advanced DNS management", "Priority configuration diagnostics"]', TRUE, NOW()),
+    ('business', 'Business', 1499, 'USD', 50, '["Multiple projects", "Team-oriented features", "Extended API rate limits"]', TRUE, NOW())
 ON CONFLICT (code) DO NOTHING;
