@@ -27,7 +27,7 @@ export default function Dashboard(){
  const [preview,setPreview]=useState<Preview|null>(null);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
- function logout(){setToken('');setAccount(null);setDomains([]);setSelected(null);setPreview(null);setPassword('');setMessage('');}
+ function logout(){setMode('login');setToken('');setAccount(null);setDomains([]);setSelected(null);setPreview(null);setPassword('');setMessage('');}
  useEffect(()=>{if(!token)return;const timer=window.setTimeout(logout,30*60*1000);return()=>window.clearTimeout(timer);},[token]);
  async function action(fn:()=>Promise<void>){setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
  async function authenticate(e:FormEvent){e.preventDefault();await action(async()=>{
