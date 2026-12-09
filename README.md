@@ -2,9 +2,24 @@
 
 **Your name. Your space online.**
 
-Self-hosted subdomain provisioning and DNS management platform, built with React, TypeScript, FastAPI and PostgreSQL.
+Full-stack domain reservation and DNS management platform, built with React, TypeScript, FastAPI and PostgreSQL, with an optional self-hosted architecture.
 
-> Development preview: database reservations are implemented in source code. Public DNS, HTTPS and production deployment are not active. Backend tests, frontend build and Docker/PostgreSQL smoke checks passed in CI run #2.
+> **Live application:** [domainflow-ruddy.vercel.app](https://domainflow-ruddy.vercel.app) — hosted on Vercel and Neon PostgreSQL. Internal reservations and DNS desired-state management work; public subdomain issuance is not enabled. This is a portfolio-ready development preview, not a production DNS registrar.
+
+[![CI](https://github.com/ayush-barot/domainflow/actions/workflows/ci.yml/badge.svg)](https://github.com/ayush-barot/domainflow/actions/workflows/ci.yml)
+
+## Hosted architecture
+
+```mermaid
+flowchart LR
+    U[Browser over HTTPS] --> V[Vercel React and TypeScript]
+    V --> A[FastAPI Python function]
+    A --> N[(Neon PostgreSQL)]
+    A -. Future operator-controlled publication .-> P[PowerDNS]
+    P -. Delegation pending .-> Z[Parent DNS zone]
+```
+
+Verified production deployment at `3734ff9`: live health and availability returned HTTP 200; unauthenticated account access returned 401. [CI run 41](https://github.com/ayush-barot/domainflow/actions/runs/48332354481) at earlier commit `e4cd852` passed 32 backend tests (one warning), frontend build and Docker/PostgreSQL smoke checks. Latest commit CI and browser checks must be verified separately.
 
 ## System architecture
 
@@ -60,7 +75,7 @@ flowchart TD
 
 Supported record types: A, AAAA, CNAME and TXT. TTL range: 60–86400 seconds. The preview restricts changes to the exact owned subdomain. The internal adapter uses PowerDNS RRset replacement; it is not wired to live user writes. No records are persisted or published by the preview endpoint.
 
-Before enabling live writes, provision a dedicated delegated zone and private API access, implement durable desired-state storage, CNAME conflict checks, reconciliation, deletion cleanup, concurrency controls, quotas and abuse handling. Verify live behavior in an isolated test zone first.
+Before enabling live publication, provision a dedicated delegated zone and private API access, verify reconciliation and deletion cleanup, complete production abuse response and concurrency testing, and verify live behavior in an isolated test zone first. Desired-state storage, conflict checks and basic quotas already exist.
 
 Reference: [PowerDNS zone API](https://docs.powerdns.com/authoritative/http-api/zone.html).
 
