@@ -78,3 +78,41 @@ def test_open_report_quota(client):
     finally:
         gen.close()
     assert client.post("/api/v1/abuse/reports",json={"name":"portfolio","reason":"Example quota test"},headers=owner).status_code == 429
+
+
+def test_trusted_proxy_ip_extraction_and_spoof_prevention(monkeypatch):
+    from starlette.requests import Request
+    from security import extract_client_ip
+
+    def make_req(peer_ip: str, xff: str | None = None):
+        headers = [(b"x-forwarded-for", xff.encode())] if xff is not None else []
+        scope = {"type": "http", "method": "GET", "path": "/api/v1/domains", "headers": headers, "client": (peer_ip, 12345)}
+        return Request(scope)
+
+    # Without trusted proxies configured, X-Forwarded-For cannot spoof client IP
+    monkeypatch.delenv("TRUSTED_PROXY_IPS", raising=False)
+    assert extract_client_ip(make_req("198.51.100.5", "203.0.113.9")) == "198.51.100.5"
+
+    # With trusted proxy configured, right-to-left walk ignores spoofed left entries
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", "172.30.90.10/32,127.0.0.1")
+    assert extract_client_ip(make_req("172.30.90.10", "1.2.3.4, 203.0.113.77")) == "203.0.113.77"
+    assert extract_client_ip(make_req("198.51.100.5", "203.0.113.77")) == "198.51.100.5"
+
+
+def test_database_rate_limiter_and_security_headers(client, monkeypatch, tmp_path):
+    from db import Base, get_engine
+    from security import DatabaseRateLimiter
+
+    db_url = f"sqlite:///{(tmp_path / 'rl.db').as_posix()}"
+    Base.metadata.create_all(get_engine(db_url))
+    rl = DatabaseRateLimiter(db_url)
+    assert rl.allow(("1.2.3.4", "auth"), limit=2, window=60) is True
+    assert rl.allow(("1.2.3.4", "auth"), limit=2, window=60) is True
+    assert rl.allow(("1.2.3.4", "auth"), limit=2, window=60) is False
+
+    res = client.get("/health")
+    assert res.headers["X-Content-Type-Options"] == "nosniff"
+    assert res.headers["X-Frame-Options"] == "DENY"
+    assert res.headers["Referrer-Policy"] == "no-referrer"
+    assert res.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+    assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
