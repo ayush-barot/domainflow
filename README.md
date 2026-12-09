@@ -321,6 +321,10 @@ Browser run #3 passed; the screenshot artifact is available. DNS publication rem
 
 See [free infrastructure and operator handoff](deploy/FREE_INFRASTRUCTURE.md) for evaluated server and parent-zone options. Zero-cost operation is a goal, not a guarantee. No external infrastructure has been provisioned.
 
+## Hosted application
+
+[Open DomainFlow](https://domainflow-ruddy.vercel.app). The Vercel production deployment at commit `3f67dee` was verified via live health and availability endpoints; the existing `aayush` reservation was returned as unavailable. Registration, reservation, DNS creation, replacement and deletion requests were manually exercised in the hosted preview and verified in Neon PostgreSQL. Public DNS remains disabled; the portal is not a live free domain registrar. Self-hosted Docker remains supported. The hosted preview and production currently share the DomainFlow database.
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
