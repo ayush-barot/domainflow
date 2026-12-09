@@ -20,11 +20,11 @@ Base URL: `/api/v1` (plus `/health` at root).
 
 ## Authentication (`/api/v1/auth`)
 
-Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: "domainflow-api"`). Tokens embed an HMAC stamp of the user's Argon2 password hash so changing the password invalidates previously issued tokens.
+Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: "domainflow-api"`). Sessions also issue an `HttpOnly`, `SameSite=Lax` refresh cookie (`nexora_refresh`, path `/api/v1/auth`) backed by `auth_sessions` so page refreshes restore sessions securely without `localStorage`, and `logout` / `logout-all` / password changes / password resets immediately revoke prior tokens.
 
 ### `POST /api/v1/auth/register`
 - **Access:** Public (disabled with `403` when `DOMAINFLOW_PUBLIC_MODE=true`)
-- **Rate limit:** 10 requests / 60s per client IP (shared with `/login` and `/change-password`)
+- **Rate limit:** 10 requests / 60s per client IP (shared with auth endpoints)
 - **Request body:**
   ```json
   {
@@ -33,7 +33,7 @@ Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: 
   }
   ```
 - **Responses:**
-  - `201 Created`: `{"access_token": "<jwt>", "token_type": "bearer"}`
+  - `201 Created`: `{"access_token": "<jwt>", "token_type": "bearer", "session_id": "..."}` (sets `nexora_refresh` cookie)
   - `403 Forbidden`: Registration closed during private staging
   - `409 Conflict`: Account could not be registered (duplicate email)
   - `422 Unprocessable Entity`: Invalid email or password length outside `12..128`
@@ -43,19 +43,32 @@ Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: 
 - **Rate limit:** 10 requests / 60s per client IP
 - **Request body:** `{"email": "user@example.com", "password": "..."}`
 - **Responses:**
-  - `200 OK`: `{"access_token": "<jwt>", "token_type": "bearer"}`
+  - `200 OK`: `{"access_token": "<jwt>", "token_type": "bearer", "session_id": "..."}` (sets `nexora_refresh` cookie)
   - `401 Unauthorized`: Invalid credentials
+  - `403 Forbidden`: Account is suspended
 
-### `GET /api/v1/auth/me`
+### `POST /api/v1/auth/refresh`
+- **Access:** Valid `nexora_refresh` HttpOnly cookie
+- **Response (`200 OK`):** Rotates the refresh cookie atomically and returns a new `access_token` (`401` if expired, revoked, or replayed).
+
+### `POST /api/v1/auth/logout` & `POST /api/v1/auth/logout-all`
+- **Access:** `logout` revokes the current session and clears the refresh cookie; `logout-all` requires Bearer JWT, increments `session_version`, and revokes all active sessions for the user.
+
+### `GET /api/v1/auth/sessions` & `DELETE /api/v1/auth/sessions/{session_id}`
 - **Access:** Bearer JWT required
-- **Response (`200 OK`):**
-  ```json
-  {
-    "id": 1,
-    "email": "user@example.com",
-    "is_admin": false
-  }
-  ```
+- Lists active sessions (`session_id`, `user_agent`, `created_at`, `last_seen_at`, `expires_at`, `current`) or revokes a specific owned session (`204 No Content`).
+
+### `GET /api/v1/auth/me` & `PATCH /api/v1/auth/profile`
+- **Access:** Bearer JWT required
+- `GET /me` returns `id`, `email`, `is_admin`, `display_name`, `email_verified`, `is_active`, and `created_at` (null for legacy accounts without recorded signup timestamps).
+- `PATCH /profile` updates `display_name`.
+
+### `POST /api/v1/auth/verify-email/request` & `POST /api/v1/auth/verify-email/confirm`
+- Generates/consumes single-use 24-hour SHA-256 hashed verification tokens. Outbound email delivery uses a disabled preview adapter unless configured; accounts are never marked verified without token confirmation.
+
+### `POST /api/v1/auth/forgot-password` & `POST /api/v1/auth/reset-password`
+- `forgot-password` returns a generic `200` message regardless of account existence (anti-enumeration) and prepares a 30-minute single-use token.
+- `reset-password` validates the token, updates the Argon2 password hash, increments `session_version`, and revokes all active sessions.
 
 ### `POST /api/v1/auth/change-password`
 - **Access:** Bearer JWT required
@@ -68,7 +81,7 @@ Access tokens are HS256 JWTs expiring in 30 minutes (`iss: "domainflow"`, `aud: 
   }
   ```
 - **Responses:**
-  - `200 OK`: New `{"access_token": "<jwt>", "token_type": "bearer"}`; older tokens are invalidated
+  - `200 OK`: New `{"access_token": "<jwt>", "token_type": "bearer", "session_id": "..."}`; older sessions/tokens are invalidated
   - `401 Unauthorized`: Current password is incorrect
   - `422 Unprocessable Entity`: New password matches current password or violates length `12..128`
 

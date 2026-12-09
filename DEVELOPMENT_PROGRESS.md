@@ -27,7 +27,7 @@
 | Phase 0 | Project & Commit Audit | Locally verified | Commit audit complete; baseline tests executed. |
 | Phase 1 | Branding & Design System | Partially implemented | Core theme/assets present; route/accessibility polish & screenshot refresh remaining. |
 | Phase 2 | Landing Page & Domain Search | Locally tested | Debounced search, abort handling, recent chips, handoff, mobile menu implemented. |
-| Phase 3 | Auth & User Dashboard | Partially implemented | Login/register/JWT/password-change work; email verification, password reset, session revocation/rotation, account settings pending. |
+| Phase 3 | Auth & User Dashboard | Locally tested | Session lifecycle (`auth_sessions`, HttpOnly refresh rotation, logout/logout-all revocation), email verification & password reset (`auth_tokens`, provider-independent adapter), profile & session settings UI (`AccountSettings.tsx`), and `test_auth.py` coverage. |
 | Phase 4 | Advanced Domain & DNS | Partially implemented | A/AAAA/CNAME/TXT single-per-type works; multi-value RRsets, MX/CAA/SRV, history, details view, dialogs pending. |
 | Phase 5 | Admin Dashboard | Partially implemented | Stats, search, analytics, CSV export, report review work; user timestamps/status, domain moderation, independent report/audit pagination pending. |
 | Phase 6 | Security & DNS Infra | Partially implemented | Security headers, Argon2, in-memory rate limiter, PowerDNS guardrails exist; trusted proxies, distributed limiter, drift detection pending. |

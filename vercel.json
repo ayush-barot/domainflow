@@ -27,6 +27,18 @@
     {
       "source": "/dashboard",
       "destination": "/index.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify-email",
+      "destination": "/index.html"
     }
   ],
   "functions": {
@@ -37,7 +49,7 @@
   },
   "headers": [
     {
-      "source": "/(login|register|dashboard|admin)",
+      "source": "/(login|register|dashboard|admin|forgot-password|reset-password|verify-email)",
       "headers": [
         {
           "key": "X-Robots-Tag",
