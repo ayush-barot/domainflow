@@ -31,7 +31,7 @@ async def protect(request: Request, call_next):
     path = request.url.path.rstrip("/")
     if path.startswith("/api/"):
         ip = request.client.host if request.client else "unknown"
-        sensitive = path in ("/api/v1/auth/login", "/api/v1/auth/register")
+        sensitive = path in ("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/change-password")
         group = "auth" if sensitive else "api"
         if not limiter.allow((ip, group), 10 if sensitive else 120):
             response = JSONResponse({"detail": "Too many requests"}, status_code=429, headers={"Retry-After": "60"})
