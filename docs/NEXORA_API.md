@@ -209,3 +209,33 @@ All `/api/v1/admin/*` endpoints require `user.is_admin == true` (`403 Forbidden`
 
 ### `GET /api/v1/admin/audit?offset=0&limit=50`
 - Paginated moderation audit events ordered newest first.
+
+## Billing & Subscriptions (`/api/v1/billing`)
+
+Payment processing is disabled by default (`BILLING_PROVIDER=disabled`, `BILLING_ENFORCE_PLAN_QUOTAS=false`), and the 5-domain preview quota remains preserved for all accounts.
+
+### `GET /api/v1/billing/plans`
+- **Access:** Public
+- **Response (`200 OK`):** Proposed plans (`free`, `pro`, `business`), `payments_enabled: false`, `provider: "disabled"`, and `preview_quota_preserved: 5`.
+
+### `GET /api/v1/billing/subscription`
+- **Access:** Bearer JWT required
+- **Response (`200 OK`):** Current plan, `status` (`preview_free`), `effective_domain_quota` (5 in preview), `proposed_domain_quota`, `domains_used`, `domains_remaining`, and `payments_enabled`.
+
+### `GET /api/v1/billing/history?offset=0&limit=25`
+- **Access:** Bearer JWT required
+- **Response (`200 OK`):** Paginated billing records for the current user (`records: []` while billing is disabled).
+
+### `POST /api/v1/billing/plan-change`
+- **Access:** Bearer JWT required
+- **Request body:** `{"plan_code": "pro", "action": "upgrade"}`
+- **Responses:**
+  - `503 Service Unavailable`: Payment processing is disabled (`BILLING_PROVIDER=disabled`); never grants paid entitlements directly.
+  - `200 OK`: When a payment provider is explicitly configured, returns a provider checkout session payload (`status: "checkout_required"`).
+
+### `POST /api/v1/billing/webhook/{provider_name}`
+- **Access:** Provider-signed webhook
+- **Responses:**
+  - `503 Service Unavailable`: Webhooks disabled when `BILLING_PROVIDER=disabled`
+  - `400 Bad Request`: Signature verification failed
+  - `200 OK`: Idempotently processes lifecycle/invoice events (`processed` or `duplicate_ignored`)

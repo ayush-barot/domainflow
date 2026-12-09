@@ -5,6 +5,7 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from auth import current_user
+from billing import get_entitlements
 from db import Domain, DNSRecord, User, get_db
 
 router = APIRouter(prefix="/api/v1/domains", tags=["domains"])
@@ -36,9 +37,12 @@ def claim(body: DomainRequest, user: User = Depends(current_user), db: Session =
     if name in RESERVED:
         raise HTTPException(409, "Reserved name")
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    ent = get_entitlements(db, user)
+    quota = ent["effective_domain_quota"]
     count = db.scalar(select(func.count()).select_from(Domain).where(Domain.owner_id == user.id))
-    if count >= 5:
-        raise HTTPException(409, "Five-domain account limit reached")
+    if count >= quota:
+        label = "Five-domain" if quota == 5 else f"{quota}-domain"
+        raise HTTPException(409, f"{label} account limit reached")
     domain = Domain(name=name, owner_id=user.id)
     db.add(domain)
     try:

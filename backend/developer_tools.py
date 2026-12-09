@@ -74,12 +74,15 @@ def dns_health(domain_id: int, user: User = Depends(current_user), db: Session =
 
 @router.get("/workspace-summary")
 def workspace_summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    from billing import get_entitlements
+    ent = get_entitlements(db, user)
+    quota = ent["effective_domain_quota"]
     domains = list(db.scalars(select(Domain).where(Domain.owner_id == user.id).order_by(Domain.created_at.desc(), Domain.id.desc())))
     records = list(db.scalars(select(DNSRecord).join(Domain, DNSRecord.domain_id == Domain.id).where(Domain.owner_id == user.id)))
     return {
         "reservations": len(domains),
-        "quota": 5,
-        "remaining": max(0, 5 - len(domains)),
+        "quota": quota,
+        "remaining": max(0, quota - len(domains)),
         "configured_domains": len({r.domain_id for r in records if not r.deleted}),
         "pending_changes": sum(1 for r in records if r.dirty),
         "pending_deletions": sum(1 for r in records if r.deleted),

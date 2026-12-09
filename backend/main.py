@@ -41,4 +41,6 @@ from security import protect
 app.include_router(abuse_router)
 from developer_tools import router as tools_router
 app.include_router(tools_router)
+from billing import router as billing_router
+app.include_router(billing_router)
 app.middleware('http')(protect)

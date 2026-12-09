@@ -15,6 +15,7 @@ def main():
             conn.exec_driver_sql(sql)
         Base.metadata.create_all(conn)
         conn.exec_driver_sql((Path(__file__).parent / "migrations" / "002_abuse_lookup_index.sql").read_text())
+        conn.exec_driver_sql((Path(__file__).parent / "migrations" / "003_billing_foundations.sql").read_text())
     print("Known development schema initialized or upgraded")
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@
 | Phase 6 | Security & DNS Infra | Partially implemented | Security headers, Argon2, in-memory rate limiter, PowerDNS guardrails exist; trusted proxies, distributed limiter, drift detection pending. |
 | Phase 7 | Developer Tools | Partially implemented | Name generator, stored DNS health, hosting guides exist; backend tests, one-click templates, SSRF-safe public check architecture pending. |
 | Phase 8 | Analytics, Notifications, API & CLI | Deferred (Last) | Workspace snapshot exists; persistent notifications, activity log, API keys & CLI pending. |
-| Phase 9 | Commercial SaaS & Billing | Partially implemented | Pricing preview exists; Plan/Subscription/BillingRecord models, disabled provider, billing UI pending. |
+| Phase 9 | Commercial SaaS & Billing | Locally tested | Plan/Subscription/BillingRecord/WebhookEvent models, migration `003_billing_foundations.sql`, entitlement service (5-domain preview quota preserved), disabled provider, idempotent webhook lifecycle, `Billing.tsx` + `Pricing.tsx` comparison, `docs/PAYMENT_INTEGRATION.md`, and `test_billing.py`. |
 | Phase 10 | Optimization, Docs & Release | In progress | `docs/NEXORA_API.md` created; browser regression fix, bundle/query checks, fresh screenshots pending. |
 
 ## External Blockers (Infrastructure / Cost / Auth)
