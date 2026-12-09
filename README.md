@@ -317,6 +317,10 @@ flowchart TD
 
 Browser run #3 passed; the screenshot artifact is available. DNS publication remains disabled.
 
+## Free infrastructure candidates
+
+See [free infrastructure and operator handoff](deploy/FREE_INFRASTRUCTURE.md) for evaluated server and parent-zone options. Zero-cost operation is a goal, not a guarantee. No external infrastructure has been provisioned.
+
 ## Production readiness
 
 See the [production release gates](deploy/PRODUCTION_CHECKLIST.md). Public mode is a closed-registration staging mode with basic fail-closed configuration validation, not launch approval. The [database backup script](deploy/backup.sh) exports a private PostgreSQL archive; restore verification and off-site encryption remain operator tasks.
