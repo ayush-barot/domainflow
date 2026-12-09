@@ -14,6 +14,8 @@ def validate_public_config(env):
     db = env.get("DATABASE_URL", "")
     if not db.startswith("postgresql+psycopg://"):
         raise ValueError("Public deployment requires PostgreSQL")
+    if env.get("RATE_LIMIT_BACKEND", "").strip().lower() != "database":
+        raise ValueError("Public deployment requires shared database rate limiting")
     if env.get("DNS_PUBLISH_ENABLED", "false") != "false":
         raise ValueError("Keep public API DNS publishing disabled; use a separate operator process")
     if env.get("PUBLIC_REGISTRATION_ENABLED", "false") != "false":
