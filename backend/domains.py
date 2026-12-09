@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from auth import current_user
-from db import Domain, User, get_db
+from db import Domain, DNSRecord, User, get_db
 
 router = APIRouter(prefix="/api/v1/domains", tags=["domains"])
 RESERVED = {"www", "api", "admin", "mail", "dns", "ns1", "ns2", "support", "app", "localhost", "autodiscover", "autoconfig", "status", "security", "abuse"}
@@ -51,9 +51,11 @@ def list_domains(user: User = Depends(current_user), db: Session = Depends(get_d
 
 @router.delete("/{domain_id}", status_code=204)
 def release(domain_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    domain = db.scalar(select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id))
+    domain = db.scalar(select(Domain).where(Domain.id == domain_id, Domain.owner_id == user.id).with_for_update())
     if not domain:
         raise HTTPException(404, "Domain not found")
+    if db.scalar(select(DNSRecord.id).where(DNSRecord.domain_id == domain_id).limit(1)) is not None:
+        raise HTTPException(409, "DNS records must be removed and reconciled before releasing domain")
     db.delete(domain)
     db.commit()
     return Response(status_code=204)
