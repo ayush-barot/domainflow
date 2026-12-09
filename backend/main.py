@@ -21,3 +21,6 @@ from auth import router as auth_router
 app.include_router(auth_router)
 
 app.include_router(domains_router)
+
+from dns import router as dns_router
+app.include_router(dns_router)
