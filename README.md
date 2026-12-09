@@ -195,6 +195,21 @@ Initial limits: five reservations per account, ten authentication requests per m
 
 For a fresh or known legacy PostgreSQL development database, back up first and run `python migrate.py` from backend. This adds the known missing administrator column and creates missing tables, under a transaction and advisory lock. This is not a general versioned migration framework.
 
+## Self-hosted infrastructure
+
+```mermaid
+flowchart TD
+    B[Browser] -. Future public HTTPS .-> H[Host Nginx and TLS]
+    H -.-> W[Container Nginx - loopback port 8080]
+    L[Local browser] --> W
+    W --> F[React static frontend]
+    W --> A[FastAPI private network]
+    A --> P[(PostgreSQL persistent volume)]
+    O[Trusted operator] -. Separate management network .-> D[PowerDNS authoritative server]
+```
+
+Docker Compose builds the frontend and backend, initializes the development schema, and runs PostgreSQL with a persistent volume. The web port is bound to loopback; database and API ports are private. DNS publishing remains disabled. See [deployment instructions](deploy/DEPLOYMENT.md), [Nginx TLS template](deploy/nginx/domainflow.conf.example) and [PowerDNS infrastructure guide](deploy/POWERDNS.md). PowerDNS installation, certificate issuance and public deployment are not part of the default stack. Container builds have not yet been verified.
+
 ## Local development
 
 Requires Python 3.11+, Node.js 22 and a PostgreSQL instance. Set DATABASE_URL and JWT_SECRET in your environment using .env.example as a reference. Never commit real secrets.
@@ -235,6 +250,7 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] Initial rate limits, domain quota and development schema upgrade source
 - [ ] Versioned migrations, distributed limits and email verification
 - [ ] CI and verified integration tests
-- [ ] Self-hosted deployment, parent domain and TLS
+- [x] Docker Compose, Nginx and TLS configuration templates
+- [ ] Verify container builds, configure PowerDNS server, parent domain and public TLS deployment
 
 No Vercel dependency. Public operation requires reachable infrastructure and a delegated parent domain.
