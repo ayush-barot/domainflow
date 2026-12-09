@@ -70,3 +70,21 @@ def dns_health(domain_id: int, user: User = Depends(current_user), db: Session =
     if any(r.dirty for r in rows):
         recommendations.append("Operator synchronization is required for pending changes.")
     return {"name": domain.name, "scope": "stored_configuration", "public_resolution": "not_checked", "tls": "not_checked", "connectivity": "not_checked", "conflict": conflict, "checks": checks, "recommendations": recommendations}
+
+
+@router.get("/workspace-summary")
+def workspace_summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    domains = list(db.scalars(select(Domain).where(Domain.owner_id == user.id).order_by(Domain.created_at.desc(), Domain.id.desc())))
+    records = list(db.scalars(select(DNSRecord).join(Domain, DNSRecord.domain_id == Domain.id).where(Domain.owner_id == user.id)))
+    return {
+        "reservations": len(domains),
+        "quota": 5,
+        "remaining": max(0, 5 - len(domains)),
+        "configured_domains": len({r.domain_id for r in records if not r.deleted}),
+        "pending_changes": sum(1 for r in records if r.dirty),
+        "pending_deletions": sum(1 for r in records if r.deleted),
+        "record_types": {kind: sum(1 for r in records if r.kind == kind and not r.deleted) for kind in ("A", "AAAA", "CNAME", "TXT")},
+        "recent_reservations": [{"name": d.name, "created_at": d.created_at} for d in domains[:5]],
+        "scope": "current_owned_registry",
+        "public_dns_verified": False,
+    }
