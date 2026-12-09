@@ -64,11 +64,34 @@ Before enabling live writes, provision a dedicated delegated zone and private AP
 
 Reference: [PowerDNS zone API](https://docs.powerdns.com/authoritative/http-api/zone.html).
 
+## DNS persistence and reconciliation
+
+```mermaid
+flowchart TD
+    A[Owner submits DNS record] --> B[Validate ownership and conflicts]
+    B --> C[(Save desired record as pending)]
+    C --> D[Operator runs reconciliation]
+    D --> E{Publishing enabled?}
+    E -->|No| F[Leave records pending]
+    E -->|Yes| G[Send scoped RRset changes to PowerDNS]
+    G --> H{Server accepted?}
+    H -->|No| I[Rollback and retain pending state]
+    H -->|Yes| J[Mark applied or remove deletion tombstones]
+    I --> D
+```
+
+The registry supports one value per record type per owned subdomain. The preview endpoint remains non-mutating. Record storage endpoints persist desired state without publishing. CNAME cannot coexist with A, AAAA or TXT in desired state. Domain release is blocked until all stored records and deletion tombstones are removed through reconciliation.
+
+Publishing is disabled by default. An operator must configure a dedicated delegated zone, private PowerDNS API URL and secret, and explicitly set DNS_PUBLISH_ENABLED=true before running `python reconcile_dns.py` from backend. Use an isolated zone for verification first. Never expose the DNS API publicly. The operator script processes pending changes, not arbitrary drift; continuous scheduling, zone binding, full drift detection and public resolution verification remain pending. Do not change the configured parent zone after publishing records without a controlled migration. Applied status means the server accepted the request, not that public resolution or HTTPS works.
+
+The dashboard still offers DNS preview only; persistent records are accessible through the API until the UI is updated.
+
 ## Database relationships
 
 ```mermaid
 erDiagram
     USERS ||--o{ DOMAINS : owns
+    DOMAINS ||--o{ DNS_RECORDS : configures
     USERS {
         int id PK
         string email UK
@@ -80,6 +103,15 @@ erDiagram
         string name UK
         int owner_id FK
         datetime created_at
+    }
+    DNS_RECORDS {
+        int id PK
+        int domain_id FK
+        string kind
+        string value
+        int ttl
+        boolean dirty
+        boolean deleted
     }
 ```
 
@@ -97,6 +129,9 @@ erDiagram
 | GET | /api/v1/domains | Authenticated |
 | DELETE | /api/v1/domains/{domain_id} | Owner only |
 | POST | /api/v1/domains/{domain_id}/dns/preview | Owner only |
+| GET | /api/v1/domains/{domain_id}/dns/records | Owner only |
+| PUT | /api/v1/domains/{domain_id}/dns/records | Owner only |
+| DELETE | /api/v1/domains/{domain_id}/dns/records/{kind} | Owner only |
 | GET | /api/v1/admin/stats | Admin only |
 | GET | /api/v1/admin/users | Admin only |
 | GET | /api/v1/admin/domains | Admin only |
@@ -169,7 +204,8 @@ Actual screenshots will be added after the application is built and rendered. No
 - [x] PowerDNS adapter and DNS preview source
 - [x] Read-only admin dashboard and role checks source
 - [ ] Abuse reporting and moderation workflows
-- [ ] Live DNS provisioning, record persistence and reconciliation
+- [x] DNS desired-state storage and opt-in reconciliation script source
+- [ ] Live DNS verification, scheduled reconciliation and record management UI
 - [ ] Migrations, abuse controls, rate limits and email verification
 - [ ] CI and verified integration tests
 - [ ] Self-hosted deployment, parent domain and TLS
