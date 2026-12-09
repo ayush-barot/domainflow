@@ -107,7 +107,7 @@ export default function Dashboard() {
     window.history.replaceState(
       null,
       '',
-      path + (path !== '/dashboard' && name ? '?' + new URLSearchParams({ name }) : '') + (path === '/dashboard' && currentView() !== 'workspace' ? '#'+currentView() : ''),
+      path + (name ? '?' + new URLSearchParams({ name }) : '') + (path === '/dashboard' && currentView() !== 'workspace' ? '#'+currentView() : ''),
     );
   }
 
@@ -254,6 +254,9 @@ export default function Dashboard() {
       const domain = await api<Domain>('/domains', token, 'POST', { name });
       setDomains((old) => [...old, domain]);
       setName('');
+      const nextUrl=new URL(window.location.href);
+      nextUrl.searchParams.delete('name');
+      window.history.replaceState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);
       setEventBump((v) => v + 1);
       setMessage('Name reserved in the local registry. DNS is not active.');
     });
@@ -430,7 +433,7 @@ export default function Dashboard() {
                 required
                 maxLength={63}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {const value=e.target.value;setName(value);const nextUrl=new URL(window.location.href);if(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(value))nextUrl.searchParams.set('name',value);else nextUrl.searchParams.delete('name');window.history.replaceState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash);}}
                 placeholder="my-portfolio"
               />
               <button disabled={busy}>Reserve name</button>

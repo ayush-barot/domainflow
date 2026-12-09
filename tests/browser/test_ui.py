@@ -56,6 +56,7 @@ def test_browser_workflow():
         page.reload()
         expect(page.locator("#analytics")).to_be_visible()
         page.get_by_role("navigation", name="Workspace sections").get_by_role("link", name="Overview").click()
+        expect(page.locator("#claim-name")).to_have_value("browser-portfolio")
         page.get_by_role("button", name="Reserve name").click()
         expect(page.locator(".domainrow").get_by_text("browser-portfolio", exact=True)).to_be_visible()
         page.locator("#workspace").screenshot(path=OUT / "workspace.png", animations="disabled")
