@@ -84,3 +84,53 @@ def plan_status(user: User = Depends(current_user)):
         except Exception:
             results[code] = {"configured": True, "verified": False}
     return {"mode": "sandbox", "payments_enabled": False, "plans": results}
+
+
+# Operator-only checkout smoke test. Never changes local entitlements.
+from typing import Literal
+from pydantic import BaseModel
+from uuid import UUID
+from urllib.parse import urlsplit
+
+class SandboxCheckoutRequest(BaseModel):
+    plan_code: Literal["pro", "business"]
+    request_id: UUID
+
+def create_sandbox_checkout(plan_code, request_id, env=None, transport=None):
+    env = os.environ if env is None else env
+    if env.get("PAYPAL_CHECKOUT_TEST") != "true":
+        raise ValueError("Sandbox checkout test disabled")
+    cents = {"pro": 499, "business": 1499}[plan_code]
+    plan_id = env.get("PAYPAL_" + plan_code.upper() + "_PLAN_ID", "")
+    verify_sandbox_plan(plan_id, cents, env, transport)
+    token = sandbox_token(env, transport)
+    origin = "https://nexora-ayush-preview.vercel.app/admin"
+    with httpx.Client(base_url=BASE, timeout=10, follow_redirects=False,
+                      trust_env=False, transport=transport) as client:
+        response = client.post("/v1/billing/subscriptions",
+            headers={"Authorization": "Bearer " + token,
+                     "PayPal-Request-Id": str(request_id)},
+            json={"plan_id": plan_id, "quantity": "1",
+                  "application_context": {"brand_name": "Nexora Sandbox",
+                      "shipping_preference": "NO_SHIPPING", "user_action": "CONTINUE",
+                      "return_url": origin, "cancel_url": origin}})
+        response.raise_for_status()
+        result = response.json()
+    import re
+    if not re.fullmatch(r"I-[A-Z0-9]+", result.get("id", "")) or result.get("status") != "APPROVAL_PENDING":
+        raise ValueError("Unexpected sandbox subscription response")
+    for link in result.get("links", []):
+        if link.get("rel") == "approve":
+            url = urlsplit(link.get("href", ""))
+            if url.scheme == "https" and url.netloc in ("www.sandbox.paypal.com", "sandbox.paypal.com"):
+                return {"subscription_id": result["id"], "approval_url": link["href"], "status": "APPROVAL_PENDING", "payments_enabled": False}
+    raise ValueError("Sandbox approval link unavailable")
+
+@router.post("/checkout-test")
+def checkout_test(body: SandboxCheckoutRequest, user: User = Depends(current_user)):
+    if not user.is_admin:
+        raise HTTPException(403, "Administrator access required")
+    try:
+        return create_sandbox_checkout(body.plan_code, body.request_id)
+    except (ValueError, httpx.HTTPError, TypeError, KeyError):
+        raise HTTPException(503, "Sandbox checkout test unavailable")
