@@ -214,8 +214,13 @@ export default function Dashboard() {
   async function authenticate(e: FormEvent) {
     e.preventDefault();
     await action(async () => {
+      const identifier = email.trim();
+      const fullEmail = identifier.includes('@') ? identifier : identifier + '@gmail.com';
+      if (mode === 'forgot' || mode === 'login' || mode === 'register') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fullEmail) || !identifier || fullEmail.length > 254) throw new Error('Enter a valid Gmail username or full email address.');
+      }
       if (mode === 'forgot') {
-        const res = await api<{ message: string }>('/auth/forgot-password', undefined, 'POST', { email });
+        const res = await api<{ message: string }>('/auth/forgot-password', undefined, 'POST', { email: fullEmail });
         setMessage(res.message);
         return;
       }
@@ -236,7 +241,7 @@ export default function Dashboard() {
         setMessage('Email verified. Sign in to continue.');
         return;
       }
-      const result = await api<{ access_token: string }>('/auth/' + mode, undefined, 'POST', { email, password });
+      const result = await api<{ access_token: string }>('/auth/' + mode, undefined, 'POST', { email: fullEmail, password });
       const user = await api<Account>('/auth/me', result.access_token);
       const list = await api<Domain[]>('/domains', result.access_token);
       setToken(result.access_token);
@@ -321,15 +326,20 @@ export default function Dashboard() {
             <form onSubmit={authenticate}>
               {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
                 <>
-                  <label htmlFor="account-email">Email</label>
+                  <label htmlFor="account-email">Gmail username or email</label>
                   <input
                     id="account-email"
-                    type="email"
+                    type="text"
                     required
-                    autoComplete="email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={254}
+                    placeholder="Username or full email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
+                  <small className="muted">Gmail usernames automatically use @gmail.com. For other providers, enter the full email address.</small>
                 </>
               )}
               {(mode === 'reset' || mode === 'verify') && (

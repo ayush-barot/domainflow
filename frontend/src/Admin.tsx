@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Moderation } from './Abuse';
 import { NavIcon } from './WorkspaceNav';
 import ConfirmDialog from './ConfirmDialog';
+import { request as billingRequest } from './managementApi';
 
 type Analytics = {
   reservations: { date: string; count: number }[];
@@ -62,6 +63,17 @@ type DomainRow = {
 };
 
 export default function Admin({ token }: { token: string }) {
+  const [paypalBusy, setPaypalBusy] = useState(false);
+  const [paypalResult, setPaypalResult] = useState<string>('');
+  async function verifyPayPal() {
+    setPaypalBusy(true); setPaypalResult('');
+    try {
+      const status = await billingRequest<{connected:boolean}>(token, '/billing/paypal/status');
+      const result = await billingRequest<{plans: Record<string,{configured:boolean;verified?:boolean}>}>(token, '/billing/paypal/plans/status');
+      setPaypalResult(`Sandbox connection: ${status.connected ? 'Verified' : 'Not verified'}. ` + ['pro','business'].map(code => `${code}: ${result.plans[code]?.verified ? 'Verified' : result.plans[code]?.configured ? 'Verification failed' : 'Not configured'}`).join(' · '));
+    } catch (e) { setPaypalResult(e instanceof Error ? e.message : 'Verification failed.'); }
+    finally { setPaypalBusy(false); }
+  }
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [domains, setDomains] = useState<DomainRow[]>([]);
@@ -288,6 +300,7 @@ export default function Admin({ token }: { token: string }) {
         Registry overview, account activation/suspension, domain moderation, DNS queue monitoring, and abuse review. Public DNS publishing remains disabled.
       </p>
 
+      <section className="accountpanel"><h3>PayPal sandbox verification</h3><p className="muted">Read-only check of API connectivity and subscription pricing. Payments remain disabled.</p><button type="button" disabled={paypalBusy} onClick={()=>void verifyPayPal()}>{paypalBusy ? "Checking…" : "Verify PayPal sandbox"}</button>{paypalResult && <p role="status">{paypalResult}</p>}</section>
       {loading && <p role="status">Loading registry…</p>}
       {error && (
         <p role="alert" className="error">
