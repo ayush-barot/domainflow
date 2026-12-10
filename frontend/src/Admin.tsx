@@ -78,9 +78,9 @@ export default function Admin({ token }: { token: string }) {
   const [checkoutLink,setCheckoutLink] = useState('');
   const [checkoutMessage,setCheckoutMessage] = useState('');
   const [checkoutAttempt,setCheckoutAttempt] = useState<{code:string;id:string}|null>(null);
-  async function testCheckout(code:'pro'|'business') {
+  async function testCheckout(code:'pro'|'business', fresh = false) {
     setCheckoutBusy(true); setCheckoutLink(''); setCheckoutMessage('');
-    const id = checkoutAttempt?.code === code ? checkoutAttempt.id : crypto.randomUUID();
+    const id = !fresh && checkoutAttempt?.code === code ? checkoutAttempt.id : crypto.randomUUID();
     setCheckoutAttempt({code,id});
     try {
       const result = await billingRequest<{approval_url:string;subscription_id:string}>(token, '/billing/paypal/checkout-test','POST',{plan_code:code,request_id:id});
@@ -315,7 +315,7 @@ export default function Admin({ token }: { token: string }) {
       </p>
 
       <section className="accountpanel"><h3>PayPal sandbox verification</h3><p className="muted">Read-only check of API connectivity and subscription pricing. Payments remain disabled.</p><button type="button" disabled={paypalBusy} onClick={()=>void verifyPayPal()}>{paypalBusy ? "Checking…" : "Verify PayPal sandbox"}</button>{paypalResult && <p role="status">{paypalResult}</p>}</section>
-      <section className="accountpanel"><h3>Sandbox checkout smoke test</h3><p className="muted">Operator-only approval test. Use a sandbox buyer. No activation or paid entitlements.</p><button type="button" disabled={checkoutBusy} onClick={()=>void testCheckout('pro')}>Test Pro checkout</button> <button type="button" disabled={checkoutBusy} onClick={()=>void testCheckout('business')}>Test Business checkout</button>{checkoutMessage && <p role="status">{checkoutMessage}</p>}{checkoutLink && <a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open PayPal sandbox approval ↗</a>}</section>
+      <section className="accountpanel"><h3>Sandbox checkout smoke test</h3><p className="muted">Operator-only approval test. Use a sandbox buyer. No activation or paid entitlements.</p><button type="button" disabled={checkoutBusy} onClick={()=>void testCheckout('pro')}>Test Pro checkout</button> <button type="button" disabled={checkoutBusy} onClick={()=>void testCheckout('business')}>Test Business checkout</button>{checkoutMessage && <p role="status">{checkoutMessage}</p>}{checkoutLink && <><a href={checkoutLink} target="_blank" rel="noopener noreferrer">Open PayPal sandbox approval ↗</a><p className="muted">If approval failed, check the merchant subscription list before creating another test.</p>{checkoutAttempt && <button type="button" disabled={checkoutBusy} onClick={()=>{if(window.confirm('Confirm the previous sandbox subscription is not active before creating another test.'))void testCheckout(checkoutAttempt.code === 'business' ? 'business' : 'pro', true);}}>Start fresh sandbox checkout</button>}</>}</section>
       {loading && <p role="status">Loading registry…</p>}
       {error && (
         <p role="alert" className="error">

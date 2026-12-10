@@ -112,8 +112,8 @@ def create_sandbox_checkout(plan_code, request_id, env=None, transport=None):
                      "PayPal-Request-Id": str(request_id)},
             json={"plan_id": plan_id, "quantity": "1",
                   "application_context": {"brand_name": "Nexora Sandbox",
-                      "shipping_preference": "NO_SHIPPING", "user_action": "CONTINUE",
-                      "return_url": origin, "cancel_url": origin}})
+                      "shipping_preference": "NO_SHIPPING", "user_action": "SUBSCRIBE_NOW",
+                      "return_url": origin + "?paypal_test=returned", "cancel_url": origin + "?paypal_test=cancelled"}})
         response.raise_for_status()
         result = response.json()
     import re
